@@ -2054,16 +2054,20 @@ footer {
   font-weight: 700;
 }
 
+/* Lists' toolbar: search + Refresh on one row, the filter on the next. 12px between rows, and
+   12px down to "Updated …" (this margin collapses with its 8px one, which every admin page shares) */
 .admin-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .admin-search {
   position: relative;
-  flex: 1 1 240px;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .admin-search svg {
@@ -2170,7 +2174,7 @@ footer {
   gap: 10px;
 }
 
-/* In this column the toolbar's 240px flex-basis would become a height */
+/* In this column the toolbar's flex sizing would become a height */
 .admin-checkin-search .admin-search {
   flex: none;
 }
@@ -2328,6 +2332,13 @@ footer {
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* Booking lists' All / Corporate Bundle / Regular filter: its own row in the toolbar, one line
+   (compact and left-aligned on laptops, see the 1024px block) */
+.admin-filter {
+  flex-basis: 100%;
+  flex-wrap: nowrap;
 }
 
 /* Check-in history (#checkin-history): undone entries are greyed out; the word "Undone" says it */
@@ -3429,6 +3440,12 @@ footer {
     padding-top: 32px;
   }
 
+  /* Booking lists' filter: a compact segmented control, each button sized to its text */
+  .admin-filter .admin-tab {
+    flex: none;
+    padding: 0 16px;
+  }
+
   /* Guided check: screenshot on the left; the payment to find, the answer and more details on the right */
   .admin-check {
     display: grid;
@@ -3641,6 +3658,17 @@ footer {
   .admin-row-button .admin-badge {
     grid-row: 2;
     justify-self: start;
+  }
+
+  /* Admin lists' Refresh: a 44px square icon button beside the search (named by aria-label) */
+  .admin-refresh {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+
+  .admin-refresh-text {
+    display: none;
   }
 }
 

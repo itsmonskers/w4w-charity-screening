@@ -254,9 +254,10 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
         <span className="sr-only">Search bookings</span>
         <input className="input" type="search" placeholder="Search name, payer, phone, email or reference" value={query} onChange={e => setQuery(e.target.value)} />
       </label>
-      <button className="btn-ghost admin-btn-small" type="button" onClick={() => refresh(true)} disabled={loading}><RefreshCw size={16} aria-hidden />{loading ? 'Refreshing…' : 'Refresh'}</button>
+      {/* Phones show only the icon, so the name comes from aria-label */}
+      <button className="btn-ghost admin-btn-small admin-refresh" type="button" aria-label={loading ? 'Refreshing' : 'Refresh'} onClick={() => refresh(true)} disabled={loading}><RefreshCw size={16} aria-hidden /><span className="admin-refresh-text">{loading ? 'Refreshing…' : 'Refresh'}</span></button>
+      {regularPrice !== null && <BundleFilterButtons value={filter} onChange={setFilter} />}
     </div>}
-    {(route === 'waiting' || route === 'confirmed' || route === 'not-approved') && regularPrice !== null && <BundleFilterButtons value={filter} onChange={setFilter} />}
     <p className="admin-updated">{updatedAt ? `Updated ${updatedAt} · refreshes every ${every / 1000} seconds` : 'Loading…'}</p>
 
     {loadError && <p className="admin-notice is-error" role="alert">{loadError}</p>}

@@ -12,7 +12,7 @@ export const BundleLabel = () => <span className="admin-badge is-gold">Corporate
 // All / Corporate Bundle / Regular, above the booking lists (same look as Check-in history's tabs)
 const FILTERS: { id: BundleFilter; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'bundle', label: 'Corporate Bundle' }, { id: 'regular', label: 'Regular' }]
 export function BundleFilterButtons({ value, onChange }: { value: BundleFilter; onChange: (value: BundleFilter) => void }) {
-  return <div className="admin-tabs" role="group" aria-label="Show bookings">
+  return <div className="admin-tabs admin-filter" role="group" aria-label="Show bookings">
     {FILTERS.map(f => <button key={f.id} className="admin-tab" type="button" aria-pressed={value === f.id} onClick={() => onChange(f.id)}>{f.label}</button>)}
   </div>
 }
