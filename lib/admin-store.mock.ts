@@ -45,6 +45,7 @@ const bookings: AdminBooking[] = fakes.map((fake, i) => {
     organization: null,
     notes: null,
     seatCount: fake.seatIds.length,
+    pricePerSeat: fake.amount === null ? null : PRICE,
     amount: fake.amount === null ? null : fake.seatIds.length * PRICE,
     screenshotPath: `pending/${fake.id}.png`,
     paymentRef: `TEST${String(482130 + i * 7)}`,
@@ -120,7 +121,7 @@ function listenForNewBookings() {
   })
   window.addEventListener('admin-mock:new-booking', () => {
     const n = bookings.length + 1
-    bookings.push({ id: `mock-new-${n}`, referenceCode: `W4W-DD-TNW${n}`, fullName: 'Sofia Torres', contact: '+63 900 000 9999', email: 'sofia@example.com', organization: null, notes: null, seatIds: ['N-1'], seatCount: 1, amount: PRICE, screenshotPath: `pending/mock-new-${n}.png`, paymentRef: `TEST9${n}0000`, payerName: 'Sofia Torres', foodAllergies: null, status: 'pending', reviewNote: null, reviewedAt: null, createdAt: new Date().toISOString() })
+    bookings.push({ id: `mock-new-${n}`, referenceCode: `W4W-DD-TNW${n}`, fullName: 'Sofia Torres', contact: '+63 900 000 9999', email: 'sofia@example.com', organization: null, notes: null, seatIds: ['N-1'], seatCount: 1, pricePerSeat: PRICE, amount: PRICE, screenshotPath: `pending/mock-new-${n}.png`, paymentRef: `TEST9${n}0000`, payerName: 'Sofia Torres', foodAllergies: null, status: 'pending', reviewNote: null, reviewedAt: null, createdAt: new Date().toISOString() })
   })
 }
 

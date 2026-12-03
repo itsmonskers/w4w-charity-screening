@@ -14,6 +14,8 @@ export type AdminBooking = {
   notes: string | null
   seatIds: string[]
   seatCount: number
+  // price per seat when booked: the regular price, or ₱950 for a bundle booked before migration 009
+  pricePerSeat: number | null
   amount: number | null
   screenshotPath: string
   // null only for bookings made before migration 002
@@ -50,7 +52,7 @@ const toNumber = (value: unknown) => value === null || value === undefined ? nul
 type BookingRow = {
   id: string; reference_code: string; full_name: string; contact: string; email: string
   organization: string | null; notes: string | null; seat_ids: string[]; seat_count: number
-  amount: number | string | null; screenshot_path: string; payment_ref: string | null; payer_name: string | null; food_allergies: string | null; status: BookingStatus
+  price_per_seat: number | string | null; amount: number | string | null; screenshot_path: string; payment_ref: string | null; payer_name: string | null; food_allergies: string | null; status: BookingStatus
   review_note: string | null; reviewed_at: string | null; created_at: string
 }
 
@@ -64,6 +66,7 @@ const toBooking = (row: BookingRow): AdminBooking => ({
   notes: row.notes,
   seatIds: row.seat_ids,
   seatCount: row.seat_count,
+  pricePerSeat: toNumber(row.price_per_seat),
   amount: toNumber(row.amount),
   screenshotPath: row.screenshot_path,
   paymentRef: row.payment_ref,
@@ -113,7 +116,7 @@ export async function getSeatCounts(): Promise<SeatCounts> {
 export async function getBookings(): Promise<AdminBooking[]> {
   const { data, error } = await client()
     .from('bookings')
-    .select('id, reference_code, full_name, contact, email, organization, notes, seat_ids, seat_count, amount, screenshot_path, payment_ref, payer_name, food_allergies, status, review_note, reviewed_at, created_at')
+    .select('id, reference_code, full_name, contact, email, organization, notes, seat_ids, seat_count, price_per_seat, amount, screenshot_path, payment_ref, payer_name, food_allergies, status, review_note, reviewed_at, created_at')
     .order('created_at', { ascending: true })
   if (error) throw error
   return (data as BookingRow[]).map(toBooking)

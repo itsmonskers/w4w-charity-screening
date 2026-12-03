@@ -1,11 +1,11 @@
 // In-memory mock used when the Supabase env vars are not set (preview mode).
-import { MAX_SEATS, type Seat } from './event-config'
+import type { Seat } from './event-config'
 import type { ReserveInput, ReserveResult, Settings } from './booking-store'
 import { quote } from './pricing'
 
-// Mock only, for testing the Corporate Bundle: ₱1,000 a seat, 10 seats for ₱950 each.
+// Mock only, for testing the Corporate Bundle: ₱1,000 a seat, ₱500 off every 10 seats, up to 30.
 // The real values live in event_settings; lib/event-config.ts keeps PRICE_PER_SEAT = null.
-const SETTINGS: Settings = { pricePerSeat: 1000, maxSeats: MAX_SEATS, bookingsOpen: true, groupSize: 10, groupPricePerSeat: 950 }
+const SETTINGS: Settings = { pricePerSeat: 1000, maxSeats: 30, bookingsOpen: true, groupSize: 10, groupPricePerSeat: 950 }
 
 const seats: Seat[] = []
 const reserved = new Set(['A-22', 'B-16', 'D-8', 'G-15', 'J-5', 'M-1', 'O-21', 'Q-7'])

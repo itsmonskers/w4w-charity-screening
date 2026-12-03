@@ -31,6 +31,12 @@ The templates below are the same text as the automatic emails
   under the first, indented with 4 spaces.
 - If /admin shows the amount as ₱[PRICE TBD], the line is
   `Amount: [PRICE TBD]`.
+- **Corporate Bundle:** if the amount is less than seats × ₱[PRICE PER
+  SEAT], the line is
+  `Amount: ₱[AMOUNT] ([NUMBER] seats, ₱[DISCOUNT] bundle discount)`, for
+  example `Amount: ₱14,500 (15 seats, ₱500 bundle discount)`. Bundles booked
+  at ₱950 a seat keep `Amount: ₱9,500 (10 × ₱950)`. Simplest: use "Copy email
+  text" in /admin, which writes the right line.
 
 Rules for every email:
 

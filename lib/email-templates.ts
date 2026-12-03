@@ -52,10 +52,17 @@ function seatsByRow(seats: string[]) {
   })
 }
 
-// "₱2,000 (2 × ₱1,000)"; amount is null for bookings made before the price was set
+// "₱2,000 (2 × ₱1,000)"; amount is null for bookings made before the price was set.
+// Corporate Bundle since migration 009: price_per_seat is the regular price and amount is
+// lower, so "₱14,500 (15 seats, ₱500 bundle discount)". Bundles booked before 009 stored
+// ₱950 a seat, so they still show "₱9,500 (10 × ₱950)".
 function amountText({ amount, pricePerSeat, seatCount }: EmailBooking) {
   if (amount === null) return '[PRICE TBD]'
-  return pricePerSeat === null ? formatPrice(amount) : `${formatPrice(amount)} (${seatCount} × ${formatPrice(pricePerSeat)})`
+  if (pricePerSeat === null) return formatPrice(amount)
+  const discount = pricePerSeat * seatCount - amount
+  return discount > 0
+    ? `${formatPrice(amount)} (${seatLabel(seatCount)}, ${formatPrice(discount)} bundle discount)`
+    : `${formatPrice(amount)} (${seatCount} × ${formatPrice(pricePerSeat)})`
 }
 
 const seatLabel = (count: number) => `${count} seat${count === 1 ? '' : 's'}`

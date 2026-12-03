@@ -4,7 +4,7 @@ import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEve
 import { Droplet, Gift, Ticket, X } from 'lucide-react'
 import type { Settings } from '@/lib/booking-store'
 import { formatPrice } from '@/lib/event-config'
-import { bundleOffer } from '@/lib/pricing'
+import { bundleOffer, bundleRange } from '@/lib/pricing'
 
 // Event exclusives popup (DESIGN.md Section 0): a cinema-ticket card, a bottom sheet on phones.
 // Native modal <dialog>: focus stays inside, Esc closes; × / "Pick your seats" / tapping outside also close.
@@ -83,8 +83,8 @@ export function EventExclusives({ settings, blocked }: { settings: Settings | nu
     <div className="exclusives-bottom">
       <div className="exclusives-bundle">
         <p className="exclusives-bundle-label">Corporate Bundle</p>
-        <p className="exclusives-bundle-price"><strong>{formatPrice(bundle.total)}</strong> for {bundle.size} tickets</p>
-        <span className="exclusives-badge">Save {formatPrice(bundle.saving)}</span>
+        <p className="exclusives-bundle-price"><strong>{formatPrice(bundle.groupDiscount)} off</strong> every {bundle.groupSize} tickets</p>
+        <span className="exclusives-badge">Book {bundleRange(bundle)} seats</span>
       </div>
       <ul className="exclusives-perks">
         <li><Gift className="exclusives-icon" aria-hidden="true" /><span><strong>1 ticket = 1 raffle entry.</strong> Win prizes from Columbia, The Coffee Bean &amp; Tea Leaf, Nono’s and RAF Forwarding.</span></li>

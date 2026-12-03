@@ -1355,11 +1355,12 @@ html:has(.prizes[open]) {
   cursor: pointer;
 }
 
+/* Stacked: label, "₱500 off every 10 tickets", then the badge */
 .exclusives-bundle {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 4px 12px;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
   padding: 16px;
   border: 1px solid var(--ev-gold);
   border-radius: 12px;
@@ -1389,7 +1390,6 @@ html:has(.prizes[open]) {
   font-weight: 700;
   line-height: 1.1;
 }
-
 .exclusives-badge {
   padding: 5px 12px;
   border-radius: 999px;

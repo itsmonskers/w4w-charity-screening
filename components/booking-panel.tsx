@@ -5,7 +5,7 @@ import { Check, Copy, Download, Droplet, Gift, Ticket as TicketIcon, Upload, X }
 import { BottleIcon, SHOW_FOOD_LINE } from '@/components/event-exclusives'
 import { reserveSeats, type ReserveError, type ReserveInput, type Settings } from '@/lib/booking-store'
 import { EVENT, formatPrice } from '@/lib/event-config'
-import { bundleOffer, quote } from '@/lib/pricing'
+import { quote, seatLimit } from '@/lib/pricing'
 
 export const EVENT_DATE_SHORT = 'Sat, Dec 19, 2026'
 export const EVENT_PLACE = `Cinema 7, ${EVENT.venue}`
@@ -111,7 +111,6 @@ export function BookingPanel({ settings, selected, onSelectedChange, onSubmittin
   const update = (key: keyof Form, value: string) => setForm(current => ({ ...current, [key]: value }))
   const invalid = (key: keyof Errors) => shown[key] ? { 'aria-invalid': true as const } : {}
   const due = quote(settings, selected.length)
-  const bundle = bundleOffer(settings)
 
   // Mobile bottom sheet: focus trapped, Esc closes, focus returns to the opener
   useEffect(() => {
@@ -196,12 +195,12 @@ export function BookingPanel({ settings, selected, onSelectedChange, onSubmittin
     <div className="panel-body">
       {booking ? <Ticket booking={booking} headingRef={ticketHeadingRef} onReserveMore={reserveMore} /> : <form className="booking-form" noValidate onSubmit={submit}>
         <section className="panel-section" aria-labelledby="bk-seats-title">
-          <div className="panel-heading"><h2 id="bk-seats-title" className="eyebrow-caps panel-title">Your seats</h2><span>{selected.length} of {settings?.maxSeats ?? '…'}</span></div>
+          <div className="panel-heading"><h2 id="bk-seats-title" className="eyebrow-caps panel-title">Your seats</h2><span>{selected.length} of {settings ? seatLimit(settings) : '…'}</span></div>
           <div id="bk-seats" className="chips" tabIndex={-1} aria-describedby={describedBy(shown.seats && 'bk-seats-error')}>
             {selected.length ? selected.map(id => <span className="chip" key={id}>{id}<button type="button" aria-label={`Remove seat ${id}`} onClick={() => onSelectedChange(current => current.filter(seat => seat !== id))}><X /></button></span>) : <p className="panel-empty">No seats selected · Tap a glowing seat to start</p>}
           </div>
           <div className="amount-row"><span>{selected.length} seat{selected.length === 1 ? '' : 's'}</span><span>Amount due {due.bundle && <s className="amount-regular"><span className="sr-only">Regular price </span>{formatPrice(due.regular)}</s>}<strong>{formatPrice(due.total)}</strong></span></div>
-          {due.bundle && bundle && <p className="bundle-line">Corporate Bundle: {bundle.size} seats for {formatPrice(bundle.total)} (save {formatPrice(bundle.saving)})</p>}
+          {due.bundle && <p className="bundle-line">Corporate Bundle: {selected.length} seats, {formatPrice(due.discount)} off</p>}
           {shown.seats && <p className="field-error" id="bk-seats-error">{shown.seats}</p>}
         </section>
 

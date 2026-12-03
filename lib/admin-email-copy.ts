@@ -25,9 +25,9 @@ export function decisionEmail(kind: DecisionEmail, booking: AdminBooking, { rece
     notes: booking.notes,
     seatIds: booking.seatIds,
     seatCount: booking.seatCount,
-    // The server reads price_per_seat; the booking's amount is always price × seats
-    // (set once by reserve_seats and never changed), so this is the same number.
-    pricePerSeat: booking.amount === null ? null : booking.amount / booking.seatCount,
+    // The stored price_per_seat, like the server: a Corporate Bundle booked since
+    // migration 009 has amount < price × seats (the email shows the discount)
+    pricePerSeat: booking.pricePerSeat,
     amount: booking.amount,
     paymentRef: booking.paymentRef,
     payerName: booking.payerName,

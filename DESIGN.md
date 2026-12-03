@@ -340,8 +340,11 @@ gold border is its non-color cue.
         (44px) in the top-right corner.
       - **Bottom, in order:** Corporate Bundle box (1px `--ev-gold`
         border, warm dark fill `color-mix(in srgb, var(--ev-gold) 9%,
-        var(--ev-panel))`): "Corporate Bundle", "₱9,500 for 10 tickets"
-        and a gold "Save ₱500" badge (all from `event_settings`); raffle
+        var(--ev-panel))`): "Corporate Bundle", "**₱500 off** every 10
+        tickets" and a gold "Book 10 to 30 seats" badge (all from
+        `event_settings`: ₱500 = (`price_per_seat` − `group_price_per_seat`)
+        × `group_size`; 10 to `max_seats`, just "Book 10 seats" while
+        `max_seats` is 10); raffle
         row (gift icon): "**1 ticket = 1 raffle entry.** Win prizes from
         Columbia, The Coffee Bean & Tea Leaf, Nono’s and RAF Forwarding.";
         food row (bottle icon) "Snacks and refreshments included", shown
