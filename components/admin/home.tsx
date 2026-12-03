@@ -1,12 +1,22 @@
 'use client'
 
 import type { AdminBooking, SeatCounts } from '@/lib/admin-api'
-import { approvedTotal, waitingFor } from './format'
+import { amountTotal, approvedTotal, isBundle, seatLabel, waitingFor } from './format'
 
 const plural = (count: number, one: string, many: string) => count === 1 ? one : many
 
+// Corporate Bundle vs Regular, by status: "3 bookings · 45 seats · ₱43,500"
+const STATUSES: [AdminBooking['status'], string][] = [['pending', 'waiting for review'], ['approved', 'confirmed'], ['rejected', 'not approved']]
+function splitRows(bookings: AdminBooking[], regularPrice: number) {
+  return ([['Corporate Bundle', true], ['Regular', false]] as const).flatMap(([kind, bundle]) => STATUSES.map(([status, label]) => {
+    const list = bookings.filter(b => b.status === status && isBundle(b, regularPrice) === bundle)
+    const seats = list.reduce((sum, b) => sum + b.seatCount, 0)
+    return { key: `${kind}-${status}`, label: `${kind}, ${label}`, value: `${list.length} ${plural(list.length, 'booking', 'bookings')} · ${seatLabel(seats)} · ${amountTotal(list)}` }
+  }))
+}
+
 // Home: what needs the admin today. Every button goes to a working list (no dead ends).
-export function AdminHome({ bookings, seats }: { bookings: AdminBooking[] | null; seats: SeatCounts | null }) {
+export function AdminHome({ bookings, seats, regularPrice }: { bookings: AdminBooking[] | null; seats: SeatCounts | null; regularPrice: number | null }) {
   if (!bookings) return <p className="admin-empty" role="status">Loading bookings…</p>
 
   const pending = bookings.filter(b => b.status === 'pending')
@@ -47,6 +57,7 @@ export function AdminHome({ bookings, seats }: { bookings: AdminBooking[] | null
         <div><dt>Seats still free</dt><dd>{seats ? `${seats.available} of ${seats.available + seats.reserved + seats.taken}` : '–'}</dd></div>
         <div><dt>Seats on hold (waiting for a payment check)</dt><dd>{seats ? seats.reserved : '–'}</dd></div>
         <div><dt>Money confirmed</dt><dd>{approvedTotal(bookings)}</dd></div>
+        {regularPrice !== null && splitRows(bookings, regularPrice).map(row => <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
       </dl>
     </details>
   </div>

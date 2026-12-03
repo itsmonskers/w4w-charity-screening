@@ -536,7 +536,18 @@ gold border is its non-color cue.
     ATTENTION, the number waiting, "The oldest has been waiting …" and
     "Start checking"; or ALL CLEAR when nothing is waiting. Two small
     cards: DONE (confirmed) and FOR YOUR INFO (not approved). A collapsed
-    "See the numbers" (seats still free, seats on hold, money confirmed).
+    "See the numbers" (seats still free, seats on hold, money confirmed,
+    then Corporate Bundle and Regular each split into waiting for review /
+    confirmed / not approved: "2 bookings · 25 seats · ₱24,000").
+  - **Corporate Bundle in the admin.** A booking is a bundle when its
+    amount is below seats × the regular price (`event_settings.price_per_seat`,
+    read by `getRegularPrice`), so bundles booked at ₱950 a seat count too.
+    Bundle cards (waiting list, guided check) and list rows (Confirmed, Not
+    approved) carry a gold "Corporate Bundle" badge (`.admin-badge.is-gold`).
+    The waiting, Confirmed and Not approved lists have a filter under the
+    search, **All · Corporate Bundle · Regular** (`.admin-tabs` buttons with
+    `aria-pressed`; the chosen one is gold), reset with the search on every
+    page change. Nothing about bundles shows while the regular price isn't set.
   - **Guided check.** One waiting booking at a time, oldest first, with
     "Booking 1 of N" and a gold progress bar. The queue is a snapshot: new
     bookings join the end, and the booking on screen is never swapped out.

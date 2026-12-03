@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { RefreshCw, Search } from 'lucide-react'
-import { ADMIN_AVAILABLE, checkIsAdmin, getBookings, getCheckInState, getSeatCounts, onAuthChange, signIn, signOut, type AdminBooking, type CheckInState, type SeatCounts } from '@/lib/admin-api'
+import { ADMIN_AVAILABLE, checkIsAdmin, getBookings, getCheckInState, getRegularPrice, getSeatCounts, onAuthChange, signIn, signOut, type AdminBooking, type CheckInState, type SeatCounts } from '@/lib/admin-api'
 import { formatPrice } from '@/lib/event-config'
-import { BookingList } from './admin/booking-lists'
+import { BookingList, BundleFilterButtons, BundleLabel } from './admin/booking-lists'
 import { CheckIn } from './admin/check-in'
 import { CheckInHistory, HISTORY_VIEW, type HistoryView } from './admin/check-in-history'
 import { QrScanner } from './admin/qr-scanner'
@@ -17,7 +17,7 @@ import { RefreshPauseContext } from './admin/refresh-pause'
 import { ReviewStep, outcomeNotice, type StepKind, type StepOutcome } from './admin/review-steps'
 import { Screenshot } from './admin/screenshot'
 import { AdminShell, isCheckInPage, type AdminRoute } from './admin/shell'
-import { exportApproved, formatTime, manilaTime, matchesSearch, seatLabel, seatsByRow } from './admin/format'
+import { exportApproved, formatTime, isBundle, manilaTime, matchesBundleFilter, matchesSearch, seatLabel, seatsByRow, type BundleFilter } from './admin/format'
 
 const REFRESH_MS = 30_000
 // Check-in and Check-in history: the arrived counter refreshes faster, since several phones scan at once
@@ -102,6 +102,9 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
   const [route, setRoute] = useState<AdminRoute>(readRoute)
   const [query, setQuery] = useState('')
+  // Corporate Bundle: the regular price spots bundle bookings; the filter is reset like the search
+  const [regularPrice, setRegularPrice] = useState<number | null>(null)
+  const [filter, setFilter] = useState<BundleFilter>('all')
   const title = useRef<HTMLHeadingElement>(null)
   const firstRoute = useRef(true)
   const [review, setReview] = useState<Review | null>(null)
@@ -150,10 +153,12 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
       inFlight.current = (async () => {
         try {
           // The check-in counter never blocks the payment data: if it fails, the last one stays
-          const [seatCounts, rows, arrivals] = await Promise.all([getSeatCounts(), getBookings(), getCheckInState().catch(() => null)])
+          // Nor does the regular price: if it fails, the last one stays
+          const [seatCounts, rows, arrivals, price] = await Promise.all([getSeatCounts(), getBookings(), getCheckInState().catch(() => null), getRegularPrice().catch(() => undefined)])
           setSeats(seatCounts)
           setBookings(rows)
           if (arrivals) setCheckIn(arrivals)
+          if (price !== undefined) setRegularPrice(price)
           setUpdatedAt(manilaTime.format(new Date()))
           setLoadError('')
         } catch {
@@ -208,6 +213,7 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
     if (isCheckInPage(previous) && isCheckInPage(route)) { window.scrollTo(0, 0); return }
     setNotice(null)
     setQuery('')
+    setFilter('all')
     if (!isCheckInPage(route) && route !== 'checkin-history') setHistoryView(HISTORY_VIEW)
     setReview(null)
     window.scrollTo(0, 0)
@@ -215,7 +221,7 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
   }, [route])
 
   const all = bookings ?? []
-  const waiting = all.filter(b => b.status === 'pending' && matchesSearch(b, query)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const waiting = all.filter(b => b.status === 'pending' && matchesSearch(b, query) && matchesBundleFilter(b, filter, regularPrice)).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   const navCounts = bookings && { pending: all.filter(b => b.status === 'pending').length, approved: all.filter(b => b.status === 'approved').length, rejected: all.filter(b => b.status === 'rejected').length, checkIn: checkIn ? `${checkIn.arrived}/${checkIn.total}` : undefined }
 
   // Every confirm / not-approved result (guided check or list): message, email warning, reload
@@ -250,6 +256,7 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
       </label>
       <button className="btn-ghost admin-btn-small" type="button" onClick={() => refresh(true)} disabled={loading}><RefreshCw size={16} aria-hidden />{loading ? 'Refreshing…' : 'Refresh'}</button>
     </div>}
+    {(route === 'waiting' || route === 'confirmed' || route === 'not-approved') && regularPrice !== null && <BundleFilterButtons value={filter} onChange={setFilter} />}
     <p className="admin-updated">{updatedAt ? `Updated ${updatedAt} · refreshes every ${every / 1000} seconds` : 'Loading…'}</p>
 
     {loadError && <p className="admin-notice is-error" role="alert">{loadError}</p>}
@@ -257,24 +264,24 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
     <NoQrNotes bookings={noQr} onDismiss={id => { setNoQr(current => current.filter(b => b.id !== id)); title.current?.focus() }} />
     {notice && <p className={`admin-notice${notice.error ? ' is-error' : ''}`} role="status">{notice.message}</p>}
 
-    {route === 'home' ? <AdminHome bookings={bookings} seats={seats} />
+    {route === 'home' ? <AdminHome bookings={bookings} seats={seats} regularPrice={regularPrice} />
       : isCheckInPage(route) ? <CheckIn page={route} bookings={bookings} state={checkIn} onChanged={() => refresh()} onNoAccess={onNoAccess} scanner={onCode => <QrScanner onCode={onCode} />} openBookingId={openCheckIn} onOpened={clearOpenCheckIn} />
       : route === 'checkin-history' ? <CheckInHistory bookings={bookings} state={checkIn} view={historyView} onView={setHistoryView} onOpen={openFromHistory} onNoAccess={onNoAccess} />
       : route === 'qr-emails' ? <SendQrEmails bookings={bookings} />
-      : route === 'check' ? <GuidedCheck bookings={bookings} onOutcome={handleOutcome} onClearNotice={() => setNotice(null)} onNoAccess={onNoAccess} onAllDone={onAllDone} openWarnings={warnings.map(w => w.booking.id)} />
-      : route === 'confirmed' ? <BookingList bookings={bookings} status="approved" query={query} />
-      : route === 'not-approved' ? <BookingList bookings={bookings} status="rejected" query={query} />
+      : route === 'check' ? <GuidedCheck bookings={bookings} regularPrice={regularPrice} onOutcome={handleOutcome} onClearNotice={() => setNotice(null)} onNoAccess={onNoAccess} onAllDone={onAllDone} openWarnings={warnings.map(w => w.booking.id)} />
+      : route === 'confirmed' ? <BookingList bookings={bookings} status="approved" query={query} filter={filter} regularPrice={regularPrice} />
+      : route === 'not-approved' ? <BookingList bookings={bookings} status="rejected" query={query} filter={filter} regularPrice={regularPrice} />
       : <div className="admin-list">
-        {bookings && !waiting.length && <p className="admin-empty">{query.trim() ? 'No bookings match your search.' : 'No bookings are waiting for review.'}</p>}
+        {bookings && !waiting.length && <p className="admin-empty">{query.trim() ? 'No bookings match your search.' : filter !== 'all' ? 'No bookings of this kind.' : 'No bookings are waiting for review.'}</p>}
         {waiting.map(booking => review?.bookingId === booking.id
           // Approve / Reject open the same confirm / not-approved steps as the guided check
           ? <ReviewStep key={booking.id + review.kind} kind={review.kind} booking={booking} onBack={() => setReview(null)} onSkip={() => setReview(null)} onDone={outcome => finishListReview(outcome, booking)} onNoAccess={onNoAccess} />
-          : <BookingCard key={booking.id} booking={booking} onReview={kind => { setNotice(null); setReview({ kind, bookingId: booking.id }) }} />)}
+          : <BookingCard key={booking.id} booking={booking} bundle={isBundle(booking, regularPrice)} onReview={kind => { setNotice(null); setReview({ kind, bookingId: booking.id }) }} />)}
       </div>}
   </AdminShell></RefreshPauseContext.Provider>
 }
 
-function BookingCard({ booking, onReview }: { booking: AdminBooking; onReview: (kind: StepKind) => void }) {
+function BookingCard({ booking, bundle, onReview }: { booking: AdminBooking; bundle: boolean; onReview: (kind: StepKind) => void }) {
   return <article className="admin-booking">
     <header className="admin-booking-head">
       <div>
@@ -284,6 +291,7 @@ function BookingCard({ booking, onReview }: { booking: AdminBooking; onReview: (
       <div className="admin-amount">
         <strong>{formatPrice(booking.amount)}</strong>
         <span>{seatLabel(booking.seatCount)}</span>
+        {bundle && <BundleLabel />}
       </div>
     </header>
     <div className="admin-payment">

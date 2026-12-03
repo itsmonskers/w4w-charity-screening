@@ -1844,9 +1844,10 @@ footer {
   background: color-mix(in srgb, var(--ev-accent) 8%, transparent);
 }
 
-/* Current page (and Check-in history's selected tab): gold */
+/* Current page (and Check-in history's selected tab, the booking lists' chosen filter): gold */
 .admin-nav-link[aria-current="page"],
-.admin-tab[aria-selected="true"] {
+.admin-tab[aria-selected="true"],
+.admin-tab[aria-pressed="true"] {
   background: color-mix(in srgb, var(--ev-gold) 10%, transparent);
   border-color: color-mix(in srgb, var(--ev-gold) 60%, transparent);
   color: var(--ev-gold);
@@ -2556,6 +2557,7 @@ footer {
 .admin-row-main {
   display: grid;
   flex: 1;
+  justify-items: start;
   gap: 2px;
   min-width: 0;
 }

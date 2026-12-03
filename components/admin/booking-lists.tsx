@@ -4,8 +4,18 @@ import { useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import type { AdminBooking } from '@/lib/admin-api'
 import { formatPrice } from '@/lib/event-config'
-import { formatTime, manilaDay, matchesSearch, seatLabel, seatsByRow } from './format'
+import { formatTime, isBundle, manilaDay, matchesBundleFilter, matchesSearch, seatLabel, seatsByRow, type BundleFilter } from './format'
 import { Screenshot } from './screenshot'
+
+export const BundleLabel = () => <span className="admin-badge is-gold">Corporate Bundle</span>
+
+// All / Corporate Bundle / Regular, above the booking lists (same look as Check-in history's tabs)
+const FILTERS: { id: BundleFilter; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'bundle', label: 'Corporate Bundle' }, { id: 'regular', label: 'Regular' }]
+export function BundleFilterButtons({ value, onChange }: { value: BundleFilter; onChange: (value: BundleFilter) => void }) {
+  return <div className="admin-tabs" role="group" aria-label="Show bookings">
+    {FILTERS.map(f => <button key={f.id} className="admin-tab" type="button" aria-pressed={value === f.id} onClick={() => onChange(f.id)}>{f.label}</button>)}
+  </div>
+}
 
 export function StatusBadge({ status }: { status: AdminBooking['status'] }) {
   if (status === 'approved') return <span className="admin-badge is-accent admin-badge-icon"><Check size={14} aria-hidden />Confirmed</span>
@@ -15,7 +25,7 @@ export function StatusBadge({ status }: { status: AdminBooking['status'] }) {
 
 // Confirmed / Not approved: simple rows, newest decision first. Tapping a row opens its
 // details (read-only, with the payment screenshot) right under it.
-export function BookingList({ bookings, status, query }: { bookings: AdminBooking[] | null; status: 'approved' | 'rejected'; query: string }) {
+export function BookingList({ bookings, status, query, filter, regularPrice }: { bookings: AdminBooking[] | null; status: 'approved' | 'rejected'; query: string; filter: BundleFilter; regularPrice: number | null }) {
   const [open, setOpen] = useState<string | null>(null)
   // While a detail is open, the order is frozen: a refresh never moves or removes the open row
   // (rows that arrive meanwhile go at the end). Closing the detail returns to newest first.
@@ -23,13 +33,14 @@ export function BookingList({ bookings, status, query }: { bookings: AdminBookin
   if (!bookings) return <p className="admin-empty" role="status">Loading bookings…</p>
 
   const all = bookings.filter(b => b.status === status)
-  const sorted = all.filter(b => matchesSearch(b, query)).sort((a, b) => (b.reviewedAt ?? b.createdAt).localeCompare(a.reviewedAt ?? a.createdAt))
+  const shown = (b: AdminBooking) => matchesSearch(b, query) && matchesBundleFilter(b, filter, regularPrice)
+  const sorted = all.filter(shown).sort((a, b) => (b.reviewedAt ?? b.createdAt).localeCompare(a.reviewedAt ?? a.createdAt))
   let rows = sorted
   if (open && frozen.current) {
     const { ids, known } = frozen.current
     const latest = new Map(bookings.map(b => [b.id, b]))
     ids.forEach(id => { const b = latest.get(id); if (b) known.set(id, b) })
-    rows = [...ids.map(id => known.get(id)!).filter(b => b.id === open || matchesSearch(b, query)), ...sorted.filter(b => !ids.includes(b.id))]
+    rows = [...ids.map(id => known.get(id)!).filter(b => b.id === open || shown(b)), ...sorted.filter(b => !ids.includes(b.id))]
   }
   const toggle = (id: string) => {
     const opening = open !== id
@@ -39,7 +50,7 @@ export function BookingList({ bookings, status, query }: { bookings: AdminBookin
   const decided = status === 'approved' ? 'Confirmed' : 'Marked not approved'
 
   if (!all.length) return <p className="admin-empty">{status === 'approved' ? 'No confirmed bookings yet.' : 'No bookings have been marked not approved.'}</p>
-  if (!rows.length) return <p className="admin-empty">No bookings match your search.</p>
+  if (!rows.length) return <p className="admin-empty">{query.trim() ? 'No bookings match your search.' : 'No bookings of this kind.'}</p>
 
   return <ul className="admin-rows">
     {rows.map(b => {
@@ -49,6 +60,7 @@ export function BookingList({ bookings, status, query }: { bookings: AdminBookin
           <span className="admin-row-main">
             <span className="admin-row-name">{b.fullName}</span>
             <span className="admin-row-meta">{formatPrice(b.amount)} · {seatLabel(b.seatCount)} · {manilaDay(b.reviewedAt ?? b.createdAt)}</span>
+            {isBundle(b, regularPrice) && <BundleLabel />}
           </span>
           <StatusBadge status={b.status} />
           <ChevronDown className="admin-row-chevron" size={20} aria-hidden />

@@ -31,13 +31,25 @@ export function seatsByRow(seats: string[]) {
   })
 }
 
-export function approvedTotal(bookings: AdminBooking[]) {
-  const approved = bookings.filter(b => b.status === 'approved')
-  const unpriced = approved.filter(b => b.amount === null).length
-  if (approved.length && unpriced === approved.length) return formatPrice(null)
-  const sum = approved.reduce((total, b) => total + (b.amount ?? 0), 0)
+// Total of the bookings' amounts; bookings made before the price was set are counted apart
+export function amountTotal(list: AdminBooking[]) {
+  const unpriced = list.filter(b => b.amount === null).length
+  if (list.length && unpriced === list.length) return formatPrice(null)
+  const sum = list.reduce((total, b) => total + (b.amount ?? 0), 0)
   return unpriced ? `${formatPrice(sum)} + ${unpriced} at [PRICE TBD]` : formatPrice(sum)
 }
+
+export const approvedTotal = (bookings: AdminBooking[]) => amountTotal(bookings.filter(b => b.status === 'approved'))
+
+// Corporate Bundle: paid less than seats × the regular price. Covers both bundles booked at
+// ₱950 a seat (before migration 009) and the ₱500-off-every-10 ones. Never while the price isn't set.
+export const isBundle = (b: AdminBooking, regularPrice: number | null) =>
+  regularPrice !== null && b.amount !== null && b.amount < b.seatCount * regularPrice
+
+// The booking lists' filter: All / Corporate Bundle / Regular
+export type BundleFilter = 'all' | 'bundle' | 'regular'
+export const matchesBundleFilter = (b: AdminBooking, filter: BundleFilter, regularPrice: number | null) =>
+  filter === 'all' || isBundle(b, regularPrice) === (filter === 'bundle')
 
 // Quote every cell; neutralise spreadsheet formulas but keep phone numbers like +63 917 … as they are.
 function csvCell(value: string) {
