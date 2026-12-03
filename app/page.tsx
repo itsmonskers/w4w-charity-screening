@@ -12,7 +12,7 @@ import { StripeWave } from '@/components/stripe-wave'
 import { W4WLogo } from '@/components/w4w-logo'
 import { IS_MOCK, getSeats, getSettings, subscribe, type Settings } from '@/lib/booking-store'
 import { EVENT, formatPrice, type Seat } from '@/lib/event-config'
-import { quote } from '@/lib/pricing'
+import { bundleOffer, quote, seatLimit } from '@/lib/pricing'
 
 const steps = ['Pick seats', 'Pay via QR & upload proof', 'Get your confirmation after we verify']
 
@@ -93,7 +93,7 @@ export default function Page() {
     <section id="seats" className="booking-zone" aria-label="Seat map and booking">
       <div className="container container-wide booking-grid">
         <div className="map-column">
-          <SeatMap selected={selected} onChange={setSelected} submitting={submitting} occupancy={reservedCount / 315} maxSeats={settings?.maxSeats ?? 0} />
+          <SeatMap selected={selected} onChange={setSelected} submitting={submitting} occupancy={reservedCount / 315} maxSeats={seatLimit(settings)} bundle={bundleOffer(settings)} />
           <div className="selection-bar">
             <div><strong>{selected.length} seat{selected.length === 1 ? '' : 's'}</strong><span>{selected.length ? selected.join(' · ') : 'No seats selected'} · {formatPrice(due.total)}{due.bundle && ' (Corporate Bundle)'}</span></div>
             <button className="btn-primary" disabled={!selected.length && !booked} aria-haspopup="dialog" onClick={() => setSheetOpen(true)}>{booked && !selected.length ? 'View reservation' : 'Continue'} <ArrowRight /></button>

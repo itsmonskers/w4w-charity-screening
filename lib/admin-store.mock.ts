@@ -16,6 +16,9 @@ const EMAIL_FAILS = ['mock-liza', 'mock-jose'] // approve/reject works, but the 
 const QR_FAILS = ['mock-carla'] // the confirmed email "sends", but without the QR image
 const HANDLED_ELSEWHERE = 'mock-rafael' // "another admin" handles it first
 
+// "E", 1, 3 -> E-1, E-2, E-3
+const seatRange = (row: string, from: number, count: number) => Array.from({ length: count }, (_, i) => `${row}-${from + i}`)
+
 type Fake = Partial<AdminBooking> & Pick<AdminBooking, 'id' | 'referenceCode' | 'fullName' | 'seatIds'> & { minutesAgo: number }
 
 const fakes: Fake[] = [
@@ -35,6 +38,13 @@ const fakes: Fake[] = [
   // Not approved
   { id: 'mock-ken', referenceCode: 'W4W-DD-TKA5', fullName: 'Ken Aquino', seatIds: ['C-5'], minutesAgo: 6 * 24 * 60, status: 'rejected', reviewedAt: ago(5 * 24 * 60), reviewNote: 'Fake reason: no matching payment found.' },
   { id: 'mock-joy', referenceCode: 'W4W-DD-TJN6', fullName: 'Joy Navarro', seatIds: ['K-3', 'K-4'], minutesAgo: 3 * 24 * 60, status: 'rejected', reviewedAt: ago(2 * 24 * 60), reviewNote: 'Fake reason: amount was different.' },
+  // Corporate Bundle (kept last so the QR tokens above don't move). "Old" = booked before
+  // migration 009 at ₱950 a seat; "new" = regular price stored, ₱500 off every 10 seats.
+  { id: 'mock-dana', referenceCode: 'W4W-DD-TDO7', fullName: 'Dana Ocampo', seatIds: seatRange('E', 1, 10), minutesAgo: 30 * 60, organization: 'Example Corp A', pricePerSeat: 950, amount: 9500 },
+  { id: 'mock-leo', referenceCode: 'W4W-DD-TLR8', fullName: 'Leo Rivera', seatIds: seatRange('I', 1, 15), minutesAgo: 2 * 60, organization: 'Example Corp B', amount: 14500 },
+  { id: 'mock-mia', referenceCode: 'W4W-DD-TMC9', fullName: 'Mia Castro', seatIds: seatRange('E', 11, 10), minutesAgo: 5 * 24 * 60, status: 'approved', reviewedAt: ago(4 * 24 * 60), organization: 'Example Corp C', pricePerSeat: 950, amount: 9500 },
+  { id: 'mock-rey', referenceCode: 'W4W-DD-TRS2', fullName: 'Rey Salazar', seatIds: [...seatRange('Q', 11, 11), ...seatRange('N', 2, 14)], minutesAgo: 2 * 24 * 60, status: 'approved', reviewedAt: ago(24 * 60), organization: 'Example Corp D', amount: 24000 },
+  { id: 'mock-tess', referenceCode: 'W4W-DD-TTV3', fullName: 'Tess Valdez', seatIds: seatRange('K', 5, 11), minutesAgo: 4 * 24 * 60, status: 'rejected', reviewedAt: ago(3 * 24 * 60), reviewNote: 'Fake reason: amount was different.', amount: 10500 },
 ]
 
 const bookings: AdminBooking[] = fakes.map((fake, i) => {
@@ -45,6 +55,7 @@ const bookings: AdminBooking[] = fakes.map((fake, i) => {
     organization: null,
     notes: null,
     seatCount: fake.seatIds.length,
+    pricePerSeat: fake.amount === null ? null : PRICE,
     amount: fake.amount === null ? null : fake.seatIds.length * PRICE,
     screenshotPath: `pending/${fake.id}.png`,
     paymentRef: `TEST${String(482130 + i * 7)}`,
@@ -97,6 +108,11 @@ export async function getSeatCounts(): Promise<SeatCounts> {
   return { available: TOTAL_SEATS - reserved - taken, reserved, taken }
 }
 
+export async function getRegularPrice(): Promise<number | null> {
+  await delay(100)
+  return PRICE
+}
+
 // Test hooks, registered on the first fake load (so they never exist in real mode):
 // - `window.dispatchEvent(new Event('admin-mock:new-booking'))` adds a fake guest who "just
 //   booked", to test bookings arriving during a check.
@@ -120,7 +136,7 @@ function listenForNewBookings() {
   })
   window.addEventListener('admin-mock:new-booking', () => {
     const n = bookings.length + 1
-    bookings.push({ id: `mock-new-${n}`, referenceCode: `W4W-DD-TNW${n}`, fullName: 'Sofia Torres', contact: '+63 900 000 9999', email: 'sofia@example.com', organization: null, notes: null, seatIds: ['N-1'], seatCount: 1, amount: PRICE, screenshotPath: `pending/mock-new-${n}.png`, paymentRef: `TEST9${n}0000`, payerName: 'Sofia Torres', foodAllergies: null, status: 'pending', reviewNote: null, reviewedAt: null, createdAt: new Date().toISOString() })
+    bookings.push({ id: `mock-new-${n}`, referenceCode: `W4W-DD-TNW${n}`, fullName: 'Sofia Torres', contact: '+63 900 000 9999', email: 'sofia@example.com', organization: null, notes: null, seatIds: ['N-1'], seatCount: 1, pricePerSeat: PRICE, amount: PRICE, screenshotPath: `pending/mock-new-${n}.png`, paymentRef: `TEST9${n}0000`, payerName: 'Sofia Torres', foodAllergies: null, status: 'pending', reviewNote: null, reviewedAt: null, createdAt: new Date().toISOString() })
   })
 }
 

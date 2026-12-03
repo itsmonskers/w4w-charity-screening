@@ -340,8 +340,11 @@ gold border is its non-color cue.
         (44px) in the top-right corner.
       - **Bottom, in order:** Corporate Bundle box (1px `--ev-gold`
         border, warm dark fill `color-mix(in srgb, var(--ev-gold) 9%,
-        var(--ev-panel))`): "Corporate Bundle", "₱9,500 for 10 tickets"
-        and a gold "Save ₱500" badge (all from `event_settings`); raffle
+        var(--ev-panel))`): "Corporate Bundle", "**₱500 off** every 10
+        tickets" and a gold "Book 10 to 30 seats" badge (all from
+        `event_settings`: ₱500 = (`price_per_seat` − `group_price_per_seat`)
+        × `group_size`; 10 to `max_seats`, just "Book 10 seats" while
+        `max_seats` is 10); raffle
         row (gift icon): "**1 ticket = 1 raffle entry.** Win prizes from
         Columbia, The Coffee Bean & Tea Leaf, Nono’s and RAF Forwarding.";
         food row (bottle icon) "Snacks and refreshments included", shown
@@ -533,7 +536,18 @@ gold border is its non-color cue.
     ATTENTION, the number waiting, "The oldest has been waiting …" and
     "Start checking"; or ALL CLEAR when nothing is waiting. Two small
     cards: DONE (confirmed) and FOR YOUR INFO (not approved). A collapsed
-    "See the numbers" (seats still free, seats on hold, money confirmed).
+    "See the numbers" (seats still free, seats on hold, money confirmed,
+    then Corporate Bundle and Regular each split into waiting for review /
+    confirmed / not approved: "2 bookings · 25 seats · ₱24,000").
+  - **Corporate Bundle in the admin.** A booking is a bundle when its
+    amount is below seats × the regular price (`event_settings.price_per_seat`,
+    read by `getRegularPrice`), so bundles booked at ₱950 a seat count too.
+    Bundle cards (waiting list, guided check) and list rows (Confirmed, Not
+    approved) carry a gold "Corporate Bundle" badge (`.admin-badge.is-gold`).
+    The waiting, Confirmed and Not approved lists have a filter under the
+    search, **All · Corporate Bundle · Regular** (`.admin-tabs` buttons with
+    `aria-pressed`; the chosen one is gold), reset with the search on every
+    page change. Nothing about bundles shows while the regular price isn't set.
   - **Guided check.** One waiting booking at a time, oldest first, with
     "Booking 1 of N" and a gold progress bar. The queue is a snapshot: new
     bookings join the end, and the booking on screen is never swapped out.

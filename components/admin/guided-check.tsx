@@ -5,12 +5,14 @@ import { ArrowLeft, Check } from 'lucide-react'
 import type { AdminBooking } from '@/lib/admin-api'
 import { formatPrice } from '@/lib/event-config'
 import { CopyButton } from './copy-button'
-import { formatTime, seatLabel, seatsByRow, waitingFor } from './format'
+import { BundleLabel } from './booking-lists'
+import { formatTime, isBundle, seatLabel, seatsByRow, waitingFor } from './format'
 import { ReviewStep, type StepKind, type StepOutcome } from './review-steps'
 import { Screenshot } from './screenshot'
 
 type Props = {
   bookings: AdminBooking[] | null
+  regularPrice: number | null // spots Corporate Bundle bookings (label on the card)
   onOutcome: (outcome: StepOutcome, booking: AdminBooking) => void // message, warnings, reload
   onClearNotice: () => void
   onNoAccess: () => void
@@ -22,7 +24,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 // One waiting booking at a time, oldest first. The queue is a snapshot: bookings that
 // arrive later join the end, and the booking on screen is never swapped out by a refresh.
-export function GuidedCheck({ bookings, onOutcome, onClearNotice, onNoAccess, onAllDone, openWarnings }: Props) {
+export function GuidedCheck({ bookings, regularPrice, onOutcome, onClearNotice, onNoAccess, onAllDone, openWarnings }: Props) {
   const [queue, setQueue] = useState<string[] | null>(null)
   const [index, setIndex] = useState(0)
   const [step, setStep] = useState<StepKind | null>(null)
@@ -138,6 +140,7 @@ export function GuidedCheck({ bookings, onOutcome, onClearNotice, onNoAccess, on
       <header className="admin-check-head">
         <h2 className="admin-check-name" id="check-guest" ref={heading} tabIndex={-1}>{booking.fullName}</h2>
         <p className="admin-check-meta">{seatLabel(booking.seatCount)} · booked {waitingFor(booking.createdAt)} ago</p>
+        {isBundle(booking, regularPrice) && <BundleLabel />}
       </header>
 
       <div className="admin-check-shot">
