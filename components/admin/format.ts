@@ -1,5 +1,5 @@
 // Display helpers for /admin. No data access: everything here works on bookings already loaded.
-import type { AdminBooking } from '@/lib/admin-api'
+import type { AdminBooking, BookingType, BookingTypeInfo, BookingTypes } from '@/lib/admin-api'
 import { formatPrice } from '@/lib/event-config'
 
 export const manilaTime = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })
@@ -45,6 +45,13 @@ export const approvedTotal = (bookings: AdminBooking[]) => amountTotal(bookings.
 // ₱950 a seat (before migration 009) and the ₱500-off-every-10 ones. Never while the price isn't set.
 export const isBundle = (b: AdminBooking, regularPrice: number | null) =>
   regularPrice !== null && b.amount !== null && b.amount < b.seatCount * regularPrice
+
+// Booking type (migration 010), set by an admin for the reports
+export const TYPE_LABELS: Record<BookingType, string> = { paid: 'Paid', sponsored_partner: 'Sponsored – Partner/VIP', sponsored_other: 'Sponsored – Other' }
+// One booking's type. undefined while the types can't be read (not loaded, or 010 not run);
+// a booking that isn't in the list yet (booked after the last load) is Paid, like in the database.
+export const typeOf = (types: BookingTypes | null, bookingId: string): BookingTypeInfo | undefined =>
+  !types?.ok ? undefined : types.types[bookingId] ?? { type: 'paid', setAt: null, setBy: null }
 
 // The booking lists' filter: All / Corporate Bundle / Regular
 export type BundleFilter = 'all' | 'bundle' | 'regular'

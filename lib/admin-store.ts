@@ -309,6 +309,47 @@ export async function getCheckInHistory(): Promise<CheckInHistory> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Booking type (migration 010): Paid, Sponsored – Partner/VIP or Sponsored – Other. Admin-set,
+// for the reports only. Separate from getBookings on purpose: before 010 is run, only the type
+// shows "not set up"; the payment and check-in screens keep working.
+// ---------------------------------------------------------------------------
+
+export type BookingType = 'paid' | 'sponsored_partner' | 'sponsored_other'
+// setAt / setBy: the last change (setBy is the admin's label, or their login email); null if never changed
+export type BookingTypeInfo = { type: BookingType; setAt: string | null; setBy: string | null }
+export type BookingTypeError = 'not_admin' | 'booking_not_found' | 'booking_rejected' | 'invalid_type' | 'not_set_up' | 'unknown'
+// types: by booking id. A booking missing from it (booked after the last load) is Paid.
+export type BookingTypes = { ok: true; types: Record<string, BookingTypeInfo> } | { ok: false; error: BookingTypeError }
+export type SetBookingTypeResult = { ok: true } | { ok: false; error: BookingTypeError }
+
+const TYPE_ERRORS: BookingTypeError[] = ['not_admin', 'booking_not_found', 'booking_rejected', 'invalid_type']
+const typeError = (error: { code?: string; message: string }): BookingTypeError =>
+  error.code === 'PGRST202' ? 'not_set_up' : TYPE_ERRORS.find(known => known === error.message) ?? 'unknown'
+
+export async function getBookingTypes(): Promise<BookingTypes> {
+  try {
+    const { data, error } = await client().rpc('booking_types')
+    if (error) return { ok: false, error: typeError(error) }
+    const types: Record<string, BookingTypeInfo> = {}
+    for (const row of data as { booking_id: string; booking_type: BookingType; set_at: string | null; set_by_name: string | null }[])
+      types[row.booking_id] = { type: row.booking_type, setAt: row.set_at, setBy: row.set_by_name }
+    return { ok: true, types }
+  } catch {
+    return { ok: false, error: 'unknown' }
+  }
+}
+
+// Changes only the booking's type (and who/when); never seats, status, amounts or emails
+export async function setBookingType(bookingId: string, type: BookingType): Promise<SetBookingTypeResult> {
+  try {
+    const { error } = await client().rpc('set_booking_type', { p_booking_id: bookingId, p_type: type })
+    return error ? { ok: false, error: typeError(error) } : { ok: true }
+  } catch {
+    return { ok: false, error: 'unknown' }
+  }
+}
+
 // One-time "Send check-in QR codes": confirmed bookings whose QR email hasn't gone out yet
 // (bookings.checkin_email_at is empty). Throws 'not_set_up' before migration 007.
 export type QrEmailBooking = { id: string; referenceCode: string; fullName: string; email: string; seatIds: string[] }

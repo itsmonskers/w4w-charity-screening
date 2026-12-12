@@ -2,7 +2,7 @@
 // Same functions and types as lib/admin-store.ts. Everything lives in memory: nothing
 // is saved, no email is sent, and this file never imports the Supabase client.
 // Names, emails, phone numbers, payment refs and screenshots are all invented.
-import type { AdminBooking, CheckInBooking, CheckInError, CheckInHistory, CheckInHistoryEntry, CheckInLookup, CheckInResult, CheckInState, QrEmailBooking, QrEmailResult, ReviewResult, SeatCounts, SignInResult } from './admin-store'
+import type { AdminBooking, BookingType, BookingTypeInfo, BookingTypes, CheckInBooking, CheckInError, CheckInHistory, CheckInHistoryEntry, CheckInLookup, CheckInResult, CheckInState, QrEmailBooking, QrEmailResult, ReviewResult, SeatCounts, SetBookingTypeResult, SignInResult } from './admin-store'
 
 export const ADMIN_AVAILABLE = true
 
@@ -386,4 +386,53 @@ export async function sendCheckInQrEmail(bookingId: string): Promise<QrEmailResu
 export async function getCheckInToken(bookingId: string): Promise<string | null> {
   await delay(150)
   return notSetUp ? null : tokens.get(bookingId) ?? null
+}
+
+// ---------------------------------------------------------------------------
+// Booking type (fake migration 010). Every fake starts Paid except: Grace (confirmed) Sponsored –
+// Partner/VIP and Marco (confirmed) Sponsored – Other, both "set by Jenna"; Liza (waiting)
+// Sponsored – Partner/VIP, set by an admin with no label (shown as their login email).
+// Test hooks (registered on the first fake load, so never in real mode):
+// - `window.dispatchEvent(new Event('admin-mock:types-not-set-up'))`: acts as if migration 010
+//   hasn't been run (until reload).
+// - `window.dispatchEvent(new Event('admin-mock:fail-next-type'))`: the next type change fails
+//   with an unknown error (like a lost connection); nothing changes.
+// ---------------------------------------------------------------------------
+
+const bookingTypes = new Map<string, BookingTypeInfo>([
+  ['mock-grace', { type: 'sponsored_partner', setAt: ago(26 * 60), setBy: 'Jenna' }],
+  ['mock-marco', { type: 'sponsored_other', setAt: ago(25 * 60), setBy: 'Jenna' }],
+  ['mock-liza', { type: 'sponsored_partner', setAt: ago(30), setBy: 'patrick@example.com' }],
+])
+let typesNotSetUp = false
+let failNextType = false
+let typeHooks = false
+function listenForTypeHooks() {
+  if (typeHooks || typeof window === 'undefined') return
+  typeHooks = true
+  window.addEventListener('admin-mock:types-not-set-up', () => { typesNotSetUp = true })
+  window.addEventListener('admin-mock:fail-next-type', () => { failNextType = true })
+}
+
+export async function getBookingTypes(): Promise<BookingTypes> {
+  listenForTypeHooks()
+  await delay(200)
+  if (typesNotSetUp) return { ok: false, error: 'not_set_up' }
+  return { ok: true, types: Object.fromEntries(bookings.map(b => [b.id, { ...(bookingTypes.get(b.id) ?? { type: 'paid', setAt: null, setBy: null }) }])) }
+}
+
+// Same rules as set_booking_type: waiting or confirmed only, one of the three types
+export async function setBookingType(bookingId: string, type: BookingType): Promise<SetBookingTypeResult> {
+  console.info('[admin mock] set_booking_type', JSON.stringify({ p_booking_id: bookingId, p_type: type }))
+  listenForTypeHooks()
+  await delay(500)
+  if (typesNotSetUp) return { ok: false, error: 'not_set_up' }
+  if (failNextType) { failNextType = false; return { ok: false, error: 'unknown' } }
+  if (!['paid', 'sponsored_partner', 'sponsored_other'].includes(type)) return { ok: false, error: 'invalid_type' }
+  const booking = bookings.find(b => b.id === bookingId)
+  if (!booking) return { ok: false, error: 'booking_not_found' }
+  if (booking.status === 'rejected') return { ok: false, error: 'booking_rejected' }
+  // The signed-in fake admin has no label, so their email is shown (like the real fallback)
+  bookingTypes.set(bookingId, { type, setAt: new Date().toISOString(), setBy: signedInEmail ?? 'you' })
+  return { ok: true }
 }

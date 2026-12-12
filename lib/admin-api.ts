@@ -7,7 +7,7 @@ import * as real from './admin-store'
 import * as mock from './admin-store.mock'
 import { supabase } from './supabase'
 
-export type { AdminBooking, BookingStatus, CheckInBooking, CheckInError, CheckInHistory, CheckInHistoryEntry, CheckInLookup, CheckInResult, CheckInSeat, CheckInState, QrEmailBooking, QrEmailResult, ReviewError, ReviewResult, SeatCounts, SignInResult } from './admin-store'
+export type { AdminBooking, BookingStatus, BookingType, BookingTypeInfo, BookingTypeError, BookingTypes, SetBookingTypeResult, CheckInBooking, CheckInError, CheckInHistory, CheckInHistoryEntry, CheckInLookup, CheckInResult, CheckInSeat, CheckInState, QrEmailBooking, QrEmailResult, ReviewError, ReviewResult, SeatCounts, SignInResult } from './admin-store'
 
 // Inlined at build time, so a normal build always takes the real path.
 export const MOCK_REQUESTED = process.env.NEXT_PUBLIC_ADMIN_MOCK === 'true'
@@ -55,3 +55,6 @@ export const getCheckInHistory: typeof real.getCheckInHistory = () => store().ge
 export const getQrEmailsToSend: typeof real.getQrEmailsToSend = () => store().getQrEmailsToSend()
 export const sendCheckInQrEmail: typeof real.sendCheckInQrEmail = (...args) => store().sendCheckInQrEmail(...args)
 export const getCheckInToken: typeof real.getCheckInToken = (...args) => store().getCheckInToken(...args)
+// Booking type (Paid / Sponsored), migration 010
+export const getBookingTypes: typeof real.getBookingTypes = () => store().getBookingTypes()
+export const setBookingType: typeof real.setBookingType = (...args) => store().setBookingType(...args)

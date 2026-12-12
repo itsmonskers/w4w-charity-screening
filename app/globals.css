@@ -2705,6 +2705,41 @@ footer {
   overflow-wrap: anywhere;
 }
 
+/* Booking type (Paid / Sponsored): the payment box's look; Change opens the reasons' radio list */
+.admin-type-meta {
+  flex-basis: 100%;
+  color: var(--ev-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.admin-type-picker {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--ev-input);
+  border: 1px solid var(--ev-line);
+  border-radius: 12px;
+}
+
+.admin-type-note {
+  margin: 0;
+  color: var(--ev-muted);
+  font-size: 15px;
+}
+
+.admin-type-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-row-detail > .admin-type,
+.admin-row-detail > .admin-type-picker {
+  flex-basis: 100%;
+  margin-top: 12px;
+}
+
 .admin-booking-body {
   display: flex;
   flex-wrap: wrap;

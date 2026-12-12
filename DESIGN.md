@@ -548,6 +548,20 @@ gold border is its non-color cue.
     search, **All · Corporate Bundle · Regular** (`.admin-tabs` buttons with
     `aria-pressed`; the chosen one is gold), reset with the search on every
     page change. Nothing about bundles shows while the regular price isn't set.
+  - **Booking type (Paid / Sponsored, migration 010).** Admin-set, for the
+    reports only: **Paid** (every booking starts as Paid), **Sponsored –
+    Partner/VIP** or **Sponsored – Other**. Separate from the Corporate Bundle,
+    which stays automatic. Waiting cards (`#waiting`) and opened Confirmed rows
+    show "Booking type: [type]" in the payment box's style with a **Change**
+    button and, once changed, "Set by [admin], Dec 11, 3:40 PM" (the last change
+    only; admin name as in Check-in history). Change opens the not-approved
+    reasons' radio list, "Only changes the reports. The guest, their emails and
+    check-in stay the same.", **Save booking type** and Cancel; nothing is saved
+    until Save. Sponsored bookings carry a grey badge with words on the card and
+    in the list rows; Paid shows none. Not on the guided check or Not approved.
+    Types load apart from the bookings (`getBookingTypes`): before 010 is run
+    the line shows "–" without Change, and everything else works. Never shown to
+    guests, in emails or at check-in.
   - **Guided check.** One waiting booking at a time, oldest first, with
     "Booking 1 of N" and a gold progress bar. The queue is a snapshot: new
     bookings join the end, and the booking on screen is never swapped out.
