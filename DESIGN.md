@@ -535,10 +535,29 @@ gold border is its non-color cue.
   - **Home cards.** One large card with a gold border: badge NEEDS
     ATTENTION, the number waiting, "The oldest has been waiting …" and
     "Start checking"; or ALL CLEAR when nothing is waiting. Two small
-    cards: DONE (confirmed) and FOR YOUR INFO (not approved). A collapsed
-    "See the numbers" (seats still free, seats on hold, money confirmed,
-    then Corporate Bundle and Regular each split into waiting for review /
-    confirmed / not approved: "2 bookings · 25 seats · ₱24,000").
+    cards: DONE ("[n] bookings confirmed", paid and sponsored) and FOR YOUR
+    INFO (not approved). Then the **"All 315 seats" ledger** (below), then a
+    collapsed "See the numbers": "Corporate Bundle and Regular, Paid bookings
+    only." with each split into waiting for review / confirmed / not
+    approved: "2 bookings · 25 seats · ₱24,000" (shown only while the regular
+    price and the booking types are known).
+  - **"All 315 seats" ledger (Home, for Carlo's reports).** A card like "See
+    the numbers" with a real table, Category · Seats · Money, seats first and
+    money second. Every seat is in exactly ONE row, built from each seat's
+    status and its waiting or confirmed booking (`components/admin/ledger.ts`):
+    Paid and confirmed (**Actual gross revenue**: stored amounts, so bundle
+    discounts are exact) · Sponsored – Partner/VIP, confirmed (₱0) · Sponsored
+    – Other, confirmed (₱0) · Pending verification (**Pending revenue**: Paid
+    bookings' stored amounts) · Sponsored – waiting confirmation (₱0) · Unsold
+    (**Potential revenue** at the regular price; "Corporate Bundle discounts
+    could lower it") · Other seat states (seats whose status doesn't match a
+    booking, e.g. held by hand, with what's off; never money). Total row (gold
+    rule): the seats and **Forecasted revenue** = actual + pending + potential.
+    Under it, the check "Check: 37 + 3 + … = 315 seats. Everything adds up."
+    (blue check icon). If the seat rows don't add up to the 315 of
+    `lib/seat-layout.ts`, the totals show "–" and a gold warning (`role="alert"`)
+    says so instead. Not-approved bookings are never counted. Before migration
+    010 the card only says the booking types aren't set up yet.
   - **Corporate Bundle in the admin.** A booking is a bundle when its
     amount is below seats × the regular price (`event_settings.price_per_seat`,
     read by `getRegularPrice`), so bundles booked at ₱950 a seat count too.

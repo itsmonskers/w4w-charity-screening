@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { RefreshCw, Search } from 'lucide-react'
-import { ADMIN_AVAILABLE, checkIsAdmin, getBookingTypes, getBookings, getCheckInState, getRegularPrice, getSeatCounts, onAuthChange, signIn, signOut, type AdminBooking, type BookingTypeInfo, type BookingTypes, type CheckInState, type SeatCounts } from '@/lib/admin-api'
+import { ADMIN_AVAILABLE, checkIsAdmin, getBookingTypes, getBookings, getCheckInState, getRegularPrice, getSeats, onAuthChange, signIn, signOut, type AdminBooking, type BookingTypeInfo, type BookingTypes, type CheckInState, type SeatStatus } from '@/lib/admin-api'
 import { formatPrice } from '@/lib/event-config'
 import { BookingList, BundleFilterButtons, BundleLabel } from './admin/booking-lists'
 import { BookingTypeControl, TypeBadge } from './admin/booking-type'
@@ -96,7 +96,7 @@ type Notice = { message: string; error?: boolean; handled?: boolean }
 
 function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => void }) {
   const [bookings, setBookings] = useState<AdminBooking[] | null>(null)
-  const [seats, setSeats] = useState<SeatCounts | null>(null)
+  const [seats, setSeats] = useState<SeatStatus[] | null>(null)
   const [checkIn, setCheckIn] = useState<CheckInState | null>(null)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
@@ -158,8 +158,8 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
           // The check-in counter never blocks the payment data: if it fails, the last one stays
           // Nor does the regular price: if it fails, the last one stays
           // Nor do the booking types (never throws): a lost connection keeps the last ones
-          const [seatCounts, rows, arrivals, price, typeList] = await Promise.all([getSeatCounts(), getBookings(), getCheckInState().catch(() => null), getRegularPrice().catch(() => undefined), getBookingTypes()])
-          setSeats(seatCounts)
+          const [seatList, rows, arrivals, price, typeList] = await Promise.all([getSeats(), getBookings(), getCheckInState().catch(() => null), getRegularPrice().catch(() => undefined), getBookingTypes()])
+          setSeats(seatList)
           setBookings(rows)
           if (arrivals) setCheckIn(arrivals)
           if (price !== undefined) setRegularPrice(price)
@@ -270,7 +270,7 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
     <NoQrNotes bookings={noQr} onDismiss={id => { setNoQr(current => current.filter(b => b.id !== id)); title.current?.focus() }} />
     {notice && <p className={`admin-notice${notice.error ? ' is-error' : ''}`} role="status">{notice.message}</p>}
 
-    {route === 'home' ? <AdminHome bookings={bookings} seats={seats} regularPrice={regularPrice} />
+    {route === 'home' ? <AdminHome bookings={bookings} seats={seats} types={types} regularPrice={regularPrice} />
       : isCheckInPage(route) ? <CheckIn page={route} bookings={bookings} state={checkIn} onChanged={() => refresh()} onNoAccess={onNoAccess} scanner={onCode => <QrScanner onCode={onCode} />} openBookingId={openCheckIn} onOpened={clearOpenCheckIn} />
       : route === 'checkin-history' ? <CheckInHistory bookings={bookings} state={checkIn} view={historyView} onView={setHistoryView} onOpen={openFromHistory} onNoAccess={onNoAccess} />
       : route === 'qr-emails' ? <SendQrEmails bookings={bookings} />

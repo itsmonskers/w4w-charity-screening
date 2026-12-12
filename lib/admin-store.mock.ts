@@ -2,11 +2,11 @@
 // Same functions and types as lib/admin-store.ts. Everything lives in memory: nothing
 // is saved, no email is sent, and this file never imports the Supabase client.
 // Names, emails, phone numbers, payment refs and screenshots are all invented.
-import type { AdminBooking, BookingType, BookingTypeInfo, BookingTypes, CheckInBooking, CheckInError, CheckInHistory, CheckInHistoryEntry, CheckInLookup, CheckInResult, CheckInState, QrEmailBooking, QrEmailResult, ReviewResult, SeatCounts, SetBookingTypeResult, SignInResult } from './admin-store'
+import type { AdminBooking, BookingType, BookingTypeInfo, BookingTypes, CheckInBooking, CheckInError, CheckInHistory, CheckInHistoryEntry, CheckInLookup, CheckInResult, CheckInState, QrEmailBooking, QrEmailResult, ReviewResult, SeatStatus, SetBookingTypeResult, SignInResult } from './admin-store'
+import { seatLayout } from './seat-layout'
 
 export const ADMIN_AVAILABLE = true
 
-const TOTAL_SEATS = 315
 const PRICE = 1000
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
@@ -100,12 +100,31 @@ export async function checkIsAdmin(): Promise<boolean> {
   return !!signedInEmail && !signedInEmail.toLowerCase().startsWith('notadmin')
 }
 
-export async function getSeatCounts(): Promise<SeatCounts> {
+// Every seat of the real layout: on hold for waiting bookings, taken for confirmed ones, else free.
+// Test hooks (registered on the first fake load, so never in real mode):
+// - `window.dispatchEvent(new CustomEvent('admin-mock:hand-held-seat', { detail: 'A-1' }))` marks a
+//   free seat taken without a booking, like a seat held by hand in the Table Editor.
+// - `window.dispatchEvent(new Event('admin-mock:seat-missing'))` leaves one seat out of the list,
+//   so the ledger's seat rows no longer add up to 315 (until reload).
+const allSeatIds = Object.entries(seatLayout).flatMap(([row, segments]) => segments.flatMap(([, numbers]) => numbers.map(n => `${row}-${n}`)))
+const handHeld = new Set<string>()
+let seatMissing = false
+let seatHooks = false
+function listenForSeatHooks() {
+  if (seatHooks || typeof window === 'undefined') return
+  seatHooks = true
+  window.addEventListener('admin-mock:hand-held-seat', event => { handHeld.add((event as CustomEvent<string>).detail) })
+  window.addEventListener('admin-mock:seat-missing', () => { seatMissing = true })
+}
+
+export async function getSeats(): Promise<SeatStatus[]> {
+  listenForSeatHooks()
   await delay(200)
-  const seats = (status: AdminBooking['status']) => bookings.filter(b => b.status === status).reduce((sum, b) => sum + b.seatCount, 0)
-  const reserved = seats('pending')
-  const taken = seats('approved')
-  return { available: TOTAL_SEATS - reserved - taken, reserved, taken }
+  const status = new Map<string, SeatStatus['status']>()
+  for (const b of bookings) if (b.status !== 'rejected') for (const id of b.seatIds) status.set(id, b.status === 'approved' ? 'taken' : 'reserved')
+  for (const id of handHeld) if (!status.has(id)) status.set(id, 'taken')
+  const seats = allSeatIds.map(id => ({ id, status: status.get(id) ?? 'available' }))
+  return seatMissing ? seats.slice(1) : seats
 }
 
 export async function getRegularPrice(): Promise<number | null> {

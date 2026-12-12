@@ -27,7 +27,8 @@ export type AdminBooking = {
   reviewedAt: string | null
   createdAt: string
 }
-export type SeatCounts = { available: number; reserved: number; taken: number }
+// One seat's status, for Home's "All 315 seats" ledger
+export type SeatStatus = { id: string; status: 'available' | 'reserved' | 'taken' }
 export type SignInResult = { ok: true } | { ok: false; error: 'invalid_credentials' | 'unknown' }
 export type ReviewError = 'booking_not_pending' | 'booking_not_found' | 'not_admin' | 'unknown'
 // emailSent: false when the guest's email failed; the review itself still succeeded.
@@ -105,12 +106,11 @@ export async function checkIsAdmin(): Promise<boolean> {
   return data === true
 }
 
-export async function getSeatCounts(): Promise<SeatCounts> {
-  const { data, error } = await client().from('seats').select('status')
+// Every seat (315) with its status. Seats are public, like on the booking page.
+export async function getSeats(): Promise<SeatStatus[]> {
+  const { data, error } = await client().from('seats').select('id, status')
   if (error) throw error
-  const counts: SeatCounts = { available: 0, reserved: 0, taken: 0 }
-  for (const { status } of data as { status: keyof SeatCounts }[]) counts[status]++
-  return counts
+  return data as SeatStatus[]
 }
 
 // The regular price per seat (event_settings, which the guest page reads too). Used to spot
