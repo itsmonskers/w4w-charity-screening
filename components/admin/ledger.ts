@@ -104,6 +104,20 @@ export function buildLedger(seats: SeatStatus[], bookings: AdminBooking[], types
   }
 }
 
+// "Value of sponsored seats": what the sponsored seats (confirmed and waiting) would bring in at
+// the regular price. A note only, never a row or revenue: the 315 total, actual, pending,
+// potential and forecast don't change. null when there are no sponsored seats.
+export function sponsoredValueText(ledger: Ledger) {
+  const seatsOf = (key: LedgerRowKey) => ledger.rows.find(row => row.key === key)?.seats ?? 0
+  const confirmed = seatsOf('sponsored_partner') + seatsOf('sponsored_other')
+  const waiting = seatsOf('sponsored_waiting')
+  const seats = confirmed + waiting
+  if (!seats) return null
+  const split = waiting ? ` (${confirmed} confirmed, ${waiting} waiting)` : ''
+  const total = ledger.regularPrice === null ? null : seats * ledger.regularPrice
+  return `Value of sponsored seats: ${plural(seats, 'seat', 'seats')}${split} × ${formatPrice(ledger.regularPrice)} = ${formatPrice(total)} (given away, not received)`
+}
+
 // ---------------------------------------------------------------------------
 // "Copy today's report": the ledger as plain text for a group chat, same rows and terms.
 // Stamped with the moment it is copied (Manila time). Not a past cutoff: seats changed by hand,
@@ -124,6 +138,7 @@ const reportStamp = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', 
 // Only for a ledger that adds up (the button is off otherwise)
 export function reportText(ledger: Ledger, at: Date) {
   const { regularPrice } = ledger
+  const sponsored = sponsoredValueText(ledger)
   const unsold = ledger.rows.find(row => row.key === 'unsold')?.seats ?? 0
   const potential = regularPrice === null
     ? `${plural(unsold, 'unsold seat', 'unsold seats')}, the price isn’t set yet`
@@ -142,7 +157,8 @@ export function reportText(ledger: Ledger, at: Date) {
     `• Pending revenue (waiting for payment check): ${moneyText(ledger.pending)}`,
     `• Potential revenue (${potential}): ${moneyText(ledger.potential)}`,
     `Forecasted revenue (actual + pending + potential): ${moneyText(ledger.forecast)}`,
+    ...(sponsored ? [sponsored] : []),
     '',
-    'Sponsored seats bring in ₱0. Not-approved bookings are not counted.',
+    'Not-approved bookings are not counted.',
   ].join('\n')
 }

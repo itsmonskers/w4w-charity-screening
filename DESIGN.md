@@ -558,6 +558,11 @@ gold border is its non-color cue.
     `lib/seat-layout.ts`, the totals show "–" and a gold warning (`role="alert"`)
     says so instead. Not-approved bookings are never counted. Before migration
     010 the card only says the booking types aren't set up yet.
+    After the check, a note in the lede style (not a row; outside every
+    total): "Value of sponsored seats: 30 seats (25 confirmed, 5 waiting) ×
+    ₱1,000 = ₱30,000 (given away, not received)". N is the three sponsored
+    rows (confirmed and waiting); the brackets only when some are waiting;
+    the price is the ledger's regular price. Hidden with no sponsored seats.
     At the bottom, above a 1px `--ev-line` rule, a `.btn-primary` **"Copy today's report"**
     (the shared Copy button: "Copied" for 2 seconds, announced), off while
     the rows don't add up. It copies plain text for the group chat in the
@@ -565,8 +570,8 @@ gold border is its non-color cue.
     report", "As of Sat, Dec 12, 2026, 9:05 AM (Manila time)", SEATS (one
     line per row, "Total: 315 seats ✓ (all seats counted once)"), MONEY
     (Actual gross, Pending, Potential with the unsold seats and price, then
-    Forecasted), and "Sponsored seats bring in ₱0. Not-approved bookings are
-    not counted." The stamp is the moment it's copied, never a past cutoff
+    Forecasted, then the "Value of sponsored seats" line when there is one),
+    and "Not-approved bookings are not counted." The stamp is the moment it's copied, never a past cutoff
     (seats changed by hand, deleted bookings and later type changes can't be
     rebuilt for an earlier time). Copy it at the same time each morning for
     an "as of yesterday" report.

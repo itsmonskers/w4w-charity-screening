@@ -4,7 +4,7 @@ import { AlertTriangle, Check } from 'lucide-react'
 import type { AdminBooking, BookingTypes, SeatStatus } from '@/lib/admin-api'
 import { amountTotal, isBundle, seatLabel, typeOf, waitingFor } from './format'
 import { CopyButton } from './copy-button'
-import { CINEMA_SEATS, buildLedger, moneyText, reportText } from './ledger'
+import { CINEMA_SEATS, buildLedger, moneyText, reportText, sponsoredValueText } from './ledger'
 
 const plural = (count: number, one: string, many: string) => count === 1 ? one : many
 
@@ -35,6 +35,7 @@ function SeatLedger({ bookings, seats, types, regularPrice }: { bookings: AdminB
   </section>
 
   const { rows, addsUp, seatsCounted } = ledger
+  const sponsored = sponsoredValueText(ledger)
   return <section className="admin-ledger" aria-labelledby="ledger-title">
     {head}
     <table className="admin-ledger-table">
@@ -55,6 +56,8 @@ function SeatLedger({ bookings, seats, types, regularPrice }: { bookings: AdminB
     {addsUp
       ? <p className="admin-ledger-check"><Check size={18} aria-hidden /><span>Check: {rows.map(row => row.seats).join(' + ')} = {CINEMA_SEATS} seats. Everything adds up.</span></p>
       : <p className="admin-ledger-check is-warning" role="alert"><AlertTriangle size={18} aria-hidden /><span>The seat rows add up to {seatsCounted}, but the cinema has {CINEMA_SEATS} seats. Totals are hidden until this is fixed. Press Refresh; if it stays, tell the team lead.</span></p>}
+    {/* A note, not a row: given-away value, outside every total (hidden with no sponsored seats) */}
+    {sponsored && <p className="admin-ledger-lede">{sponsored}</p>}
     {/* Plain text for the group chat, stamped with the moment it's copied. Off while it doesn't add up. */}
     <div className="admin-ledger-copy">
       <CopyButton className="btn-primary" text={() => reportText(ledger, new Date())} label="today’s report" disabled={!addsUp}>Copy today’s report</CopyButton>
