@@ -2156,6 +2156,17 @@ footer {
   color: var(--ev-gold);
 }
 
+.admin-ledger-copy {
+  display: flex;
+  padding-top: 16px;
+  border-top: 1px solid var(--ev-line);
+}
+
+.admin-ledger-copy svg {
+  width: 18px;
+  height: 18px;
+}
+
 /* Lists' toolbar: search + Refresh on one row, the filter on the next. 12px between rows, and
    12px down to "Updated …" (this margin collapses with its 8px one, which every admin page shares) */
 .admin-toolbar {

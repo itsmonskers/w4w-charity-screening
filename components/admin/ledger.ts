@@ -26,6 +26,7 @@ export type Ledger = {
   pending: Money // Pending revenue
   potential: Money // Potential revenue
   forecast: Money // Forecasted revenue = actual + pending + potential
+  regularPrice: number | null // the price the potential revenue used
 }
 
 const money = (amount = 0, tbdBookings = 0, tbdSeats = 0): Money => ({ amount, tbdBookings, tbdSeats })
@@ -99,5 +100,49 @@ export function buildLedger(seats: SeatStatus[], bookings: AdminBooking[], types
     pending,
     potential,
     forecast: add(actual, pending, potential),
+    regularPrice,
   }
+}
+
+// ---------------------------------------------------------------------------
+// "Copy today's report": the ledger as plain text for a group chat, same rows and terms.
+// Stamped with the moment it is copied (Manila time). Not a past cutoff: seats changed by hand,
+// deleted bookings and later type changes can't be rebuilt for an earlier time.
+// ---------------------------------------------------------------------------
+
+const REPORT_LABELS: Record<LedgerRowKey, string> = {
+  paid: 'Paid and confirmed',
+  sponsored_partner: 'Sponsored – Partner/VIP (confirmed)',
+  sponsored_other: 'Sponsored – Other (confirmed)',
+  pending: 'Pending verification',
+  sponsored_waiting: 'Sponsored – waiting confirmation',
+  unsold: 'Unsold',
+  other: 'Other (e.g. held by hand)',
+}
+const reportStamp = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+// Only for a ledger that adds up (the button is off otherwise)
+export function reportText(ledger: Ledger, at: Date) {
+  const { regularPrice } = ledger
+  const unsold = ledger.rows.find(row => row.key === 'unsold')?.seats ?? 0
+  const potential = regularPrice === null
+    ? `${plural(unsold, 'unsold seat', 'unsold seats')}, the price isn’t set yet`
+    : `${plural(unsold, 'unsold seat', 'unsold seats')} at ${formatPrice(regularPrice)}; Corporate Bundle discounts could lower it`
+  return [
+    'Movies4Water – Avengers: Doomsday Block Screening',
+    'Seats and revenue report',
+    `As of ${reportStamp.format(at)} (Manila time)`,
+    '',
+    `SEATS (Cinema 7, ${CINEMA_SEATS} seats)`,
+    ...ledger.rows.map(row => `• ${REPORT_LABELS[row.key]}: ${row.seats}`),
+    `Total: ${ledger.seatsCounted} seats ✓ (all seats counted once)`,
+    '',
+    'MONEY',
+    `• Actual gross revenue (paid and confirmed): ${moneyText(ledger.actual)}`,
+    `• Pending revenue (waiting for payment check): ${moneyText(ledger.pending)}`,
+    `• Potential revenue (${potential}): ${moneyText(ledger.potential)}`,
+    `Forecasted revenue (actual + pending + potential): ${moneyText(ledger.forecast)}`,
+    '',
+    'Sponsored seats bring in ₱0. Not-approved bookings are not counted.',
+  ].join('\n')
 }
