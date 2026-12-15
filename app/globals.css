@@ -2012,56 +2012,7 @@ footer {
   color: var(--ev-accent);
 }
 
-.admin-numbers {
-  background: var(--ev-panel);
-  border: 1px solid var(--ev-line);
-  border-radius: 14px;
-}
-
-.admin-numbers summary {
-  padding: 12px 20px;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 20px;
-  cursor: pointer;
-}
-
-.admin-numbers dl {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 4px 20px 20px;
-}
-
-.admin-numbers dl div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--ev-line);
-}
-
-.admin-numbers dt {
-  color: var(--ev-muted);
-  font-size: 15px;
-}
-
-.admin-numbers dd {
-  margin: 0;
-  color: var(--ev-text);
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.admin-numbers-note {
-  margin: 0;
-  padding: 0 20px;
-  color: var(--ev-muted);
-  font-size: 15px;
-}
-
-/* Home: "All 315 seats" ledger. Same card as "See the numbers"; a table so seats and money line up */
+/* Home: "All 315 seats" ledger. A card with tables, so the lines and their numbers line up */
 .admin-ledger {
   display: grid;
   gap: 16px;

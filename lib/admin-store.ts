@@ -113,12 +113,14 @@ export async function getSeats(): Promise<SeatStatus[]> {
   return data as SeatStatus[]
 }
 
-// The regular price per seat (event_settings, which the guest page reads too). Used to spot
-// Corporate Bundle bookings: amount < seats × regular price. null while the price isn't set.
-export async function getRegularPrice(): Promise<number | null> {
-  const { data, error } = await client().from('event_settings').select('price_per_seat').single()
+// The prices in event_settings (which the guest page reads too): the regular price per seat, and
+// the Corporate Bundle's group size and group price per seat, used to count bundles (see
+// bundleCount in components/admin/format.ts). Each is null while it isn't set.
+export type AdminPrices = { regular: number | null; groupSize: number | null; groupPrice: number | null }
+export async function getPrices(): Promise<AdminPrices> {
+  const { data, error } = await client().from('event_settings').select('price_per_seat, group_size, group_price_per_seat').single()
   if (error) throw error
-  return toNumber(data.price_per_seat)
+  return { regular: toNumber(data.price_per_seat), groupSize: toNumber(data.group_size), groupPrice: toNumber(data.group_price_per_seat) }
 }
 
 export async function getBookings(): Promise<AdminBooking[]> {

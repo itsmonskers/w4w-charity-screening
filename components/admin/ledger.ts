@@ -1,33 +1,39 @@
 // "All 315 seats" ledger for /admin Home. Pure calculation, no data access: works on the seats,
-// bookings, booking types and regular price the dashboard already loads.
-// Every seat lands in exactly ONE row, so the seat rows always add up to the cinema. Money is
+// bookings, booking types and prices the dashboard already loads.
+// Every seat lands in exactly ONE count, so the counts always add up to the cinema. Money is
 // separate and never double counted: actual (confirmed Paid bookings' stored amounts, so bundle
 // discounts are exact) + pending (waiting Paid bookings' stored amounts) + potential (unsold
 // seats × the regular price) = forecasted. Sponsored seats are ₱0; not-approved bookings and
 // "other" seats are not money.
-import type { AdminBooking, BookingTypes, SeatStatus } from '@/lib/admin-api'
+// The Home card and "Copy today's report" show the same lines (seatLines / revenueLines), with
+// Jenna's line names in the order of her costing sheet.
+import type { AdminBooking, AdminPrices, BookingTypes, SeatStatus } from '@/lib/admin-api'
 import { formatPrice } from '@/lib/event-config'
 import { seatLayout } from '@/lib/seat-layout'
+import { bundleCount } from './format'
 
 // 315: the Cinema 7 layout (lib/seat-layout.ts, read only)
 export const CINEMA_SEATS = Object.values(seatLayout).reduce((total, segments) => total + segments.reduce((n, [, seats]) => n + seats.length, 0), 0)
 
 // amount: known pesos; tbdBookings / tbdSeats: bookings or seats without a price yet ([PRICE TBD])
 export type Money = { amount: number; tbdBookings: number; tbdSeats: number }
-export type LedgerRowKey = 'paid' | 'sponsored_partner' | 'sponsored_other' | 'pending' | 'sponsored_waiting' | 'unsold' | 'other'
-// money null: not counted as money ("–")
-export type LedgerRow = { key: LedgerRowKey; label: string; note: string; seats: number; money: Money | null }
+export type SeatKey = 'paid' | 'sponsored_partner' | 'sponsored_other' | 'pending' | 'sponsored_waiting' | 'unsold' | 'other'
 export type Ledger = {
-  rows: LedgerRow[]
-  seatsCounted: number // sum of the seat rows
+  seats: Record<SeatKey, number> // every seat in exactly one
+  otherNote: string // what's off with the "other" seats ('' with none)
+  seatsCounted: number // sum of the seat counts
   seatsLoaded: number // seats read from the database
-  addsUp: boolean // seat rows = seats read = the cinema's 315
+  addsUp: boolean // seat counts = seats read = the cinema's 315
   actual: Money // Actual gross revenue
   pending: Money // Pending revenue
   potential: Money // Potential revenue
   forecast: Money // Forecasted revenue = actual + pending + potential
+  sponsoredValue: Money // sponsored seats (confirmed and waiting) × the regular price; given away, outside every total
+  bundles: { confirmed: number; reserved: number; groupSize: number | null } // Corporate Bundles, Paid bookings (bundleCount)
   regularPrice: number | null // the price the potential revenue used
 }
+// One line of the card and the report: "Remaining Seats: 140"
+export type LedgerLine = { key: string; label: string; value: string; note?: string; total?: boolean }
 
 const money = (amount = 0, tbdBookings = 0, tbdSeats = 0): Money => ({ amount, tbdBookings, tbdSeats })
 const add = (...list: Money[]) => list.reduce((sum, m) => money(sum.amount + m.amount, sum.tbdBookings + m.tbdBookings, sum.tbdSeats + m.tbdSeats), money())
@@ -47,15 +53,16 @@ const amounts = (list: AdminBooking[]) => list.reduce((sum, b) => add(sum, b.amo
 
 // null while the booking types can't be read (not loaded, or migration 010 not run): without them
 // sponsored seats would count as paid, so the ledger isn't shown at all
-export function buildLedger(seats: SeatStatus[], bookings: AdminBooking[], types: BookingTypes | null, regularPrice: number | null): Ledger | null {
+export function buildLedger(seats: SeatStatus[], bookings: AdminBooking[], types: BookingTypes | null, prices: AdminPrices | null): Ledger | null {
   if (!types?.ok) return null
   const typeOf = (b: AdminBooking) => types.types[b.id]?.type ?? 'paid'
+  const regularPrice = prices?.regular ?? null
 
   // Seat → its waiting or confirmed booking (a seat is in at most one; the first one wins)
   const active = new Map<string, AdminBooking>()
   for (const b of bookings) if (b.status !== 'rejected') for (const id of b.seatIds) if (!active.has(id)) active.set(id, b)
 
-  const count: Record<LedgerRowKey, number> = { paid: 0, sponsored_partner: 0, sponsored_other: 0, pending: 0, sponsored_waiting: 0, unsold: 0, other: 0 }
+  const count: Record<SeatKey, number> = { paid: 0, sponsored_partner: 0, sponsored_other: 0, pending: 0, sponsored_waiting: 0, unsold: 0, other: 0 }
   // Other seat states, by what's off
   const other = { takenNoBooking: 0, heldNoBooking: 0, freeInBooking: 0 }
   for (const seat of seats) {
@@ -75,24 +82,16 @@ export function buildLedger(seats: SeatStatus[], bookings: AdminBooking[], types
   const actual = amounts(paid('approved'))
   const pending = amounts(paid('pending'))
   const potential = regularPrice === null ? money(0, 0, count.unsold) : money(count.unsold * regularPrice)
-  const otherNote = [
-    other.takenNoBooking && `${other.takenNoBooking} taken without a confirmed booking`,
-    other.heldNoBooking && `${other.heldNoBooking} on hold without a waiting booking`,
-    other.freeInBooking && `${other.freeInBooking} marked free but in a booking`,
-  ].filter(Boolean).join(' · ')
-
-  const rows: LedgerRow[] = [
-    { key: 'paid', label: 'Paid and confirmed', note: 'Actual gross revenue', seats: count.paid, money: actual },
-    { key: 'sponsored_partner', label: 'Sponsored – Partner/VIP, confirmed', note: 'No money in', seats: count.sponsored_partner, money: money() },
-    { key: 'sponsored_other', label: 'Sponsored – Other, confirmed', note: 'No money in', seats: count.sponsored_other, money: money() },
-    { key: 'pending', label: 'Pending verification', note: 'Pending revenue (Paid bookings, amounts as booked)', seats: count.pending, money: pending },
-    { key: 'sponsored_waiting', label: 'Sponsored – waiting confirmation', note: 'No money in', seats: count.sponsored_waiting, money: money() },
-    { key: 'unsold', label: 'Unsold (available)', note: regularPrice === null ? 'Potential revenue: the regular price isn’t set yet' : `Potential revenue at ${formatPrice(regularPrice)} a seat. Corporate Bundle discounts could lower it.`, seats: count.unsold, money: potential },
-    { key: 'other', label: 'Other seat states', note: otherNote ? `${otherNote}, e.g. held by hand. Not counted as money.` : 'None. (Seats held by hand would show here.)', seats: count.other, money: null },
-  ]
-  const seatsCounted = rows.reduce((sum, row) => sum + row.seats, 0)
+  const sponsoredSeats = count.sponsored_partner + count.sponsored_other + count.sponsored_waiting
+  const bundlesOf = (status: AdminBooking['status']) => paid(status).reduce((sum, b) => sum + bundleCount(b, prices, types), 0)
+  const seatsCounted = Object.values(count).reduce((sum, n) => sum + n, 0)
   return {
-    rows,
+    seats: count,
+    otherNote: [
+      other.takenNoBooking && `${other.takenNoBooking} taken without a confirmed booking`,
+      other.heldNoBooking && `${other.heldNoBooking} on hold without a waiting booking`,
+      other.freeInBooking && `${other.freeInBooking} marked free but in a booking`,
+    ].filter(Boolean).join(' · '),
     seatsCounted,
     seatsLoaded: seats.length,
     addsUp: seatsCounted === seats.length && seats.length === CINEMA_SEATS,
@@ -100,65 +99,74 @@ export function buildLedger(seats: SeatStatus[], bookings: AdminBooking[], types
     pending,
     potential,
     forecast: add(actual, pending, potential),
+    sponsoredValue: regularPrice === null ? money(0, 0, sponsoredSeats) : money(sponsoredSeats * regularPrice),
+    bundles: { confirmed: bundlesOf('approved'), reserved: bundlesOf('pending'), groupSize: prices?.groupSize ?? null },
     regularPrice,
   }
 }
 
-// "Value of sponsored seats": what the sponsored seats (confirmed and waiting) would bring in at
-// the regular price. A note only, never a row or revenue: the 315 total, actual, pending,
-// potential and forecast don't change. null when there are no sponsored seats.
-export function sponsoredValueText(ledger: Ledger) {
-  const seatsOf = (key: LedgerRowKey) => ledger.rows.find(row => row.key === key)?.seats ?? 0
-  const confirmed = seatsOf('sponsored_partner') + seatsOf('sponsored_other')
-  const waiting = seatsOf('sponsored_waiting')
-  const seats = confirmed + waiting
-  if (!seats) return null
-  const split = waiting ? ` (${confirmed} confirmed, ${waiting} waiting)` : ''
-  const total = ledger.regularPrice === null ? null : seats * ledger.regularPrice
-  return `Value of sponsored seats: ${plural(seats, 'seat', 'seats')}${split} × ${formatPrice(ledger.regularPrice)} = ${formatPrice(total)} (given away, not received)`
+// TICKET SALES & SEAT ALLOCATION. Confirmed = paid + sponsored, confirmed; W4W / Partner is the
+// part of Sponsored that is Partner/VIP. Lines for sponsored waiting and other seats only above 0.
+export function seatLines(ledger: Ledger): LedgerLine[] {
+  const { seats, bundles } = ledger
+  const bundleText = (n: number) => `${n} (${plural(n * (bundles.groupSize ?? 0), 'seat', 'seats')})`
+  return [
+    { key: 'capacity', label: 'Total Screening Capacity', value: String(CINEMA_SEATS) },
+    { key: 'confirmed', label: 'Confirmed Seats', value: String(confirmedSeats(ledger)) },
+    { key: 'paid', label: 'Actual Paid Seats', value: String(seats.paid) },
+    { key: 'sponsored', label: 'Sponsored Seats', value: String(seats.sponsored_partner + seats.sponsored_other) },
+    { key: 'partner', label: 'W4W / Partner Allocated Seats', value: String(seats.sponsored_partner) },
+    { key: 'pending', label: 'Reserved Seats – Pending Payment', value: String(seats.pending) },
+    ...(seats.sponsored_waiting ? [{ key: 'sponsored_waiting', label: 'Sponsored Seats – Waiting Confirmation', value: String(seats.sponsored_waiting) }] : []),
+    { key: 'remaining', label: 'Remaining Seats', value: String(seats.unsold) },
+    ...(seats.other ? [{ key: 'other', label: 'Other (check with Simon)', value: String(seats.other), note: `${ledger.otherNote}, e.g. held by hand. Not counted as money.` }] : []),
+    { key: 'bundles_confirmed', label: 'Confirmed Corporate Bundles', value: bundleText(bundles.confirmed) },
+    { key: 'bundles_reserved', label: 'Reserved Corporate Bundles', value: bundleText(bundles.reserved) },
+  ]
+}
+
+const confirmedSeats = ({ seats }: Ledger) => seats.paid + seats.sponsored_partner + seats.sponsored_other
+
+// "120 + 30 + 145 = 315": confirmed + pending + sponsored waiting + remaining (+ other), the
+// seat lines that add up to the cinema. Sponsored waiting and other only when above 0, like their lines.
+export function checkSum(ledger: Ledger) {
+  const { seats } = ledger
+  const parts = [confirmedSeats(ledger), seats.pending, seats.sponsored_waiting || null, seats.unsold, seats.other || null].filter(n => n !== null)
+  return `${parts.join(' + ')} = ${ledger.seatsCounted}`
+}
+
+// REVENUE. Forecasted = actual + pending + potential ("–" while the seats don't add up).
+// Value of Sponsored Seats is given away: never part of any total.
+export function revenueLines(ledger: Ledger): LedgerLine[] {
+  return [
+    { key: 'actual', label: 'Actual Gross Revenue', value: moneyText(ledger.actual) },
+    { key: 'pending', label: 'Pending Revenue (reserved seats)', value: moneyText(ledger.pending) },
+    { key: 'potential', label: 'Potential Revenue (remaining seats)', value: moneyText(ledger.potential) },
+    { key: 'forecast', label: 'Forecasted Revenue', value: ledger.addsUp ? moneyText(ledger.forecast) : '–', total: true },
+    { key: 'sponsored_value', label: 'Value of Sponsored Seats (given away)', value: moneyText(ledger.sponsoredValue) },
+  ]
 }
 
 // ---------------------------------------------------------------------------
-// "Copy today's report": the ledger as plain text for a group chat, same rows and terms.
-// Stamped with the moment it is copied (Manila time). Not a past cutoff: seats changed by hand,
-// deleted bookings and later type changes can't be rebuilt for an earlier time.
+// "Copy today's report": the same lines as plain text for the group chat (and Jenna's costing
+// sheet). Stamped with the moment it is copied (Manila time). Not a past cutoff: seats changed by
+// hand, deleted bookings and later type changes can't be rebuilt for an earlier time.
 // ---------------------------------------------------------------------------
 
-const REPORT_LABELS: Record<LedgerRowKey, string> = {
-  paid: 'Paid and confirmed',
-  sponsored_partner: 'Sponsored – Partner/VIP (confirmed)',
-  sponsored_other: 'Sponsored – Other (confirmed)',
-  pending: 'Pending verification',
-  sponsored_waiting: 'Sponsored – waiting confirmation',
-  unsold: 'Unsold',
-  other: 'Other (e.g. held by hand)',
-}
 const reportStamp = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+const asText = (lines: LedgerLine[]) => lines.map(line => `${line.label}: ${line.value}`)
 
 // Only for a ledger that adds up (the button is off otherwise)
 export function reportText(ledger: Ledger, at: Date) {
-  const { regularPrice } = ledger
-  const sponsored = sponsoredValueText(ledger)
-  const unsold = ledger.rows.find(row => row.key === 'unsold')?.seats ?? 0
-  const potential = regularPrice === null
-    ? `${plural(unsold, 'unsold seat', 'unsold seats')}, the price isn’t set yet`
-    : `${plural(unsold, 'unsold seat', 'unsold seats')} at ${formatPrice(regularPrice)}; Corporate Bundle discounts could lower it`
   return [
-    'Movies4Water – Avengers: Doomsday Block Screening',
-    'Seats and revenue report',
+    'Movies4Water – Seat & Revenue Update',
     `As of ${reportStamp.format(at)} (Manila time)`,
     '',
-    `SEATS (Cinema 7, ${CINEMA_SEATS} seats)`,
-    ...ledger.rows.map(row => `• ${REPORT_LABELS[row.key]}: ${row.seats}`),
-    `Total: ${ledger.seatsCounted} seats ✓ (all seats counted once)`,
+    'TICKET SALES & SEAT ALLOCATION',
+    ...asText(seatLines(ledger)),
+    `Check: ${checkSum(ledger)} ✓`,
     '',
-    'MONEY',
-    `• Actual gross revenue (paid and confirmed): ${moneyText(ledger.actual)}`,
-    `• Pending revenue (waiting for payment check): ${moneyText(ledger.pending)}`,
-    `• Potential revenue (${potential}): ${moneyText(ledger.potential)}`,
-    `Forecasted revenue (actual + pending + potential): ${moneyText(ledger.forecast)}`,
-    ...(sponsored ? [sponsored] : []),
-    '',
-    'Not-approved bookings are not counted.',
+    'REVENUE',
+    ...asText(revenueLines(ledger)),
   ].join('\n')
 }

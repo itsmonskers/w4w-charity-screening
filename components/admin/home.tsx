@@ -1,30 +1,32 @@
 'use client'
 
 import { AlertTriangle, Check } from 'lucide-react'
-import type { AdminBooking, BookingTypes, SeatStatus } from '@/lib/admin-api'
-import { amountTotal, isBundle, seatLabel, typeOf, waitingFor } from './format'
+import type { AdminBooking, AdminPrices, BookingTypes, SeatStatus } from '@/lib/admin-api'
+import { waitingFor } from './format'
 import { CopyButton } from './copy-button'
-import { CINEMA_SEATS, buildLedger, moneyText, reportText, sponsoredValueText } from './ledger'
+import { CINEMA_SEATS, buildLedger, checkSum, reportText, revenueLines, seatLines, type LedgerLine } from './ledger'
 
 const plural = (count: number, one: string, many: string) => count === 1 ? one : many
 
-// Corporate Bundle vs Regular, by status, Paid bookings only (sponsored ones bring in no money):
-// "3 bookings · 45 seats · ₱43,500"
-const STATUSES: [AdminBooking['status'], string][] = [['pending', 'waiting for review'], ['approved', 'confirmed'], ['rejected', 'not approved']]
-function splitRows(bookings: AdminBooking[], regularPrice: number) {
-  return ([['Corporate Bundle', true], ['Regular', false]] as const).flatMap(([kind, bundle]) => STATUSES.map(([status, label]) => {
-    const list = bookings.filter(b => b.status === status && isBundle(b, regularPrice) === bundle)
-    const seats = list.reduce((sum, b) => sum + b.seatCount, 0)
-    return { key: `${kind}-${status}`, label: `${kind}, ${label}`, value: `${list.length} ${plural(list.length, 'booking', 'bookings')} · ${seatLabel(seats)} · ${amountTotal(list)}` }
-  }))
+// One table of the card: the report's lines, in the report's order (see ledger.ts)
+function LedgerTable({ title, unit, lines }: { title: string; unit: string; lines: LedgerLine[] }) {
+  return <table className="admin-ledger-table">
+    <thead><tr><th scope="col">{title}</th><th scope="col">{unit}</th></tr></thead>
+    <tbody>
+      {lines.map(line => <tr key={line.key} className={line.total ? 'is-total' : undefined}>
+        <th scope="row">{line.label}{line.note && <small>{line.note}</small>}</th>
+        <td>{line.value}</td>
+      </tr>)}
+    </tbody>
+  </table>
 }
 
-// "All 315 seats": every seat in exactly one row, seats and money side by side (see ledger.ts)
-function SeatLedger({ bookings, seats, types, regularPrice }: { bookings: AdminBooking[]; seats: SeatStatus[] | null; types: BookingTypes | null; regularPrice: number | null }) {
-  const ledger = seats && buildLedger(seats, bookings, types, regularPrice)
+// "All 315 seats": the same lines and order as "Copy today's report", so what's seen is what's pasted
+function SeatLedger({ bookings, seats, types, prices }: { bookings: AdminBooking[]; seats: SeatStatus[] | null; types: BookingTypes | null; prices: AdminPrices | null }) {
+  const ledger = seats && buildLedger(seats, bookings, types, prices)
   const head = <div>
     <h2 className="admin-ledger-title" id="ledger-title">All {CINEMA_SEATS} seats</h2>
-    <p className="admin-ledger-lede">Every seat in Cinema 7 is in exactly one row. Seats first, then money.</p>
+    <p className="admin-ledger-lede">The same lines as “Copy today’s report”. Seats first, then money.</p>
   </div>
 
   if (!ledger) return <section className="admin-ledger" aria-labelledby="ledger-title">
@@ -34,30 +36,14 @@ function SeatLedger({ bookings, seats, types, regularPrice }: { bookings: AdminB
       : <p className="admin-ledger-lede" role="status">Loading…</p>}
   </section>
 
-  const { rows, addsUp, seatsCounted } = ledger
-  const sponsored = sponsoredValueText(ledger)
+  const { addsUp, seatsCounted } = ledger
   return <section className="admin-ledger" aria-labelledby="ledger-title">
     {head}
-    <table className="admin-ledger-table">
-      <thead><tr><th scope="col">Category</th><th scope="col">Seats</th><th scope="col">Money</th></tr></thead>
-      <tbody>
-        {rows.map(row => <tr key={row.key}>
-          <th scope="row">{row.label}<small>{row.note}</small></th>
-          <td>{row.seats}</td>
-          <td>{row.money ? moneyText(row.money) : '–'}</td>
-        </tr>)}
-        <tr className="is-total">
-          <th scope="row">Total<small>Forecasted revenue = actual + pending + potential</small></th>
-          <td>{addsUp ? seatsCounted : '–'}</td>
-          <td>{addsUp ? moneyText(ledger.forecast) : '–'}</td>
-        </tr>
-      </tbody>
-    </table>
+    <LedgerTable title="Ticket sales & seat allocation" unit="Seats" lines={seatLines(ledger)} />
     {addsUp
-      ? <p className="admin-ledger-check"><Check size={18} aria-hidden /><span>Check: {rows.map(row => row.seats).join(' + ')} = {CINEMA_SEATS} seats. Everything adds up.</span></p>
-      : <p className="admin-ledger-check is-warning" role="alert"><AlertTriangle size={18} aria-hidden /><span>The seat rows add up to {seatsCounted}, but the cinema has {CINEMA_SEATS} seats. Totals are hidden until this is fixed. Press Refresh; if it stays, tell the team lead.</span></p>}
-    {/* A note, not a row: given-away value, outside every total (hidden with no sponsored seats) */}
-    {sponsored && <p className="admin-ledger-lede">{sponsored}</p>}
+      ? <p className="admin-ledger-check"><Check size={18} aria-hidden /><span>Check: {checkSum(ledger)} seats. Everything adds up.</span></p>
+      : <p className="admin-ledger-check is-warning" role="alert"><AlertTriangle size={18} aria-hidden /><span>The seats add up to {seatsCounted}, but the cinema has {CINEMA_SEATS} seats. The forecast is hidden until this is fixed. Press Refresh; if it stays, tell the team lead.</span></p>}
+    <LedgerTable title="Revenue" unit="Amount" lines={revenueLines(ledger)} />
     {/* Plain text for the group chat, stamped with the moment it's copied. Off while it doesn't add up. */}
     <div className="admin-ledger-copy">
       <CopyButton className="btn-primary" text={() => reportText(ledger, new Date())} label="today’s report" disabled={!addsUp}>Copy today’s report</CopyButton>
@@ -66,8 +52,8 @@ function SeatLedger({ bookings, seats, types, regularPrice }: { bookings: AdminB
 }
 
 // Home: what needs the admin today. Every button goes to a working list (no dead ends).
-type Props = { bookings: AdminBooking[] | null; seats: SeatStatus[] | null; types: BookingTypes | null; regularPrice: number | null }
-export function AdminHome({ bookings, seats, types, regularPrice }: Props) {
+type Props = { bookings: AdminBooking[] | null; seats: SeatStatus[] | null; types: BookingTypes | null; prices: AdminPrices | null }
+export function AdminHome({ bookings, seats, types, prices }: Props) {
   if (!bookings) return <p className="admin-empty" role="status">Loading bookings…</p>
 
   const pending = bookings.filter(b => b.status === 'pending')
@@ -75,8 +61,6 @@ export function AdminHome({ bookings, seats, types, regularPrice }: Props) {
   const notApproved = bookings.filter(b => b.status === 'rejected').length
   // bookings come oldest first, but don't rely on it
   const oldest = pending.reduce<AdminBooking | null>((first, b) => !first || b.createdAt < first.createdAt ? b : first, null)
-  // "See the numbers": only while the regular price and the booking types are known
-  const paidBookings = types?.ok ? bookings.filter(b => typeOf(types, b.id)?.type === 'paid') : null
 
   return <div className="admin-home">
     {oldest
@@ -104,14 +88,6 @@ export function AdminHome({ bookings, seats, types, regularPrice }: Props) {
       </section>
     </div>
 
-    <SeatLedger bookings={bookings} seats={seats} types={types} regularPrice={regularPrice} />
-
-    {regularPrice !== null && paidBookings && <details className="admin-numbers">
-      <summary>See the numbers</summary>
-      <p className="admin-numbers-note">Corporate Bundle and Regular, Paid bookings only.</p>
-      <dl>
-        {splitRows(paidBookings, regularPrice).map(row => <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
-      </dl>
-    </details>}
+    <SeatLedger bookings={bookings} seats={seats} types={types} prices={prices} />
   </div>
 }

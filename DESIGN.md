@@ -536,54 +536,63 @@ gold border is its non-color cue.
     ATTENTION, the number waiting, "The oldest has been waiting …" and
     "Start checking"; or ALL CLEAR when nothing is waiting. Two small
     cards: DONE ("[n] bookings confirmed", paid and sponsored) and FOR YOUR
-    INFO (not approved). Then the **"All 315 seats" ledger** (below), then a
-    collapsed "See the numbers": "Corporate Bundle and Regular, Paid bookings
-    only." with each split into waiting for review / confirmed / not
-    approved: "2 bookings · 25 seats · ₱24,000" (shown only while the regular
-    price and the booking types are known).
-  - **"All 315 seats" ledger (Home, for Carlo's reports).** A card like "See
-    the numbers" with a real table, Category · Seats · Money, seats first and
-    money second. Every seat is in exactly ONE row, built from each seat's
-    status and its waiting or confirmed booking (`components/admin/ledger.ts`):
-    Paid and confirmed (**Actual gross revenue**: stored amounts, so bundle
-    discounts are exact) · Sponsored – Partner/VIP, confirmed (₱0) · Sponsored
-    – Other, confirmed (₱0) · Pending verification (**Pending revenue**: Paid
-    bookings' stored amounts) · Sponsored – waiting confirmation (₱0) · Unsold
-    (**Potential revenue** at the regular price; "Corporate Bundle discounts
-    could lower it") · Other seat states (seats whose status doesn't match a
-    booking, e.g. held by hand, with what's off; never money). Total row (gold
-    rule): the seats and **Forecasted revenue** = actual + pending + potential.
-    Under it, the check "Check: 37 + 3 + … = 315 seats. Everything adds up."
-    (blue check icon). If the seat rows don't add up to the 315 of
-    `lib/seat-layout.ts`, the totals show "–" and a gold warning (`role="alert"`)
-    says so instead. Not-approved bookings are never counted. Before migration
-    010 the card only says the booking types aren't set up yet.
-    After the check, a note in the lede style (not a row; outside every
-    total): "Value of sponsored seats: 30 seats (25 confirmed, 5 waiting) ×
-    ₱1,000 = ₱30,000 (given away, not received)". N is the three sponsored
-    rows (confirmed and waiting); the brackets only when some are waiting;
-    the price is the ledger's regular price. Hidden with no sponsored seats.
+    INFO (not approved). Then the **"All 315 seats" ledger** (below), the
+    last card on Home. (The collapsed "See the numbers" Corporate Bundle /
+    Regular split was removed: the ledger's bundle lines are the only bundle
+    count in the admin.)
+  - **"All 315 seats" ledger (Home, for Carlo's reports and Jenna's costing
+    sheet).** A card (`--ev-panel`, 1px `--ev-line`, 14px radius) with Jenna's line names, in her
+    order, and the SAME lines as the copied report (`seatLines`,
+    `revenueLines` and `checkSum` in `components/admin/ledger.ts`, used by
+    both). Every seat is counted once, from each seat's status and its waiting
+    or confirmed booking. Table 1, "Ticket sales & seat allocation" · Seats:
+    Total Screening Capacity (315) · Confirmed Seats (paid + sponsored,
+    confirmed) · Actual Paid Seats · Sponsored Seats (confirmed) · W4W /
+    Partner Allocated Seats (Sponsored – Partner/VIP, confirmed) · Reserved
+    Seats – Pending Payment (Paid bookings waiting) · Sponsored Seats –
+    Waiting Confirmation (only above 0) · Remaining Seats (available) ·
+    Other (check with Simon) (only above 0: seats whose status doesn't match
+    a booking, e.g. held by hand, with what's off as a small note; never
+    money) · Confirmed Corporate Bundles "9 (90 seats)" · Reserved Corporate
+    Bundles. Then the check "Check: 120 + 30 + 165 = 315 seats. Everything
+    adds up." (blue check icon; confirmed + pending + sponsored waiting +
+    remaining + other, the last two only above 0). If the seats don't add up
+    to the 315 of `lib/seat-layout.ts`, a gold warning (`role="alert"`) says so
+    instead and Forecasted Revenue shows "–". Table 2, "Revenue" · Amount:
+    Actual Gross Revenue (confirmed Paid bookings' stored amounts, so bundle
+    discounts are exact) · Pending Revenue (reserved seats) (waiting Paid
+    bookings' stored amounts) · Potential Revenue (remaining seats) (×
+    the regular price) · Forecasted Revenue (actual + pending + potential;
+    gold rule) · Value of Sponsored Seats (given away) (sponsored seats,
+    confirmed and waiting, × the regular price; outside every total).
+    Not-approved bookings are never counted. Before migration 010 the card
+    only says the booking types aren't set up yet.
     At the bottom, above a 1px `--ev-line` rule, a `.btn-primary` **"Copy today's report"**
     (the shared Copy button: "Copied" for 2 seconds, announced), off while
-    the rows don't add up. It copies plain text for the group chat in the
-    same structure (`reportText` in `ledger.ts`): title, "Seats and revenue
-    report", "As of Sat, Dec 12, 2026, 9:05 AM (Manila time)", SEATS (one
-    line per row, "Total: 315 seats ✓ (all seats counted once)"), MONEY
-    (Actual gross, Pending, Potential with the unsold seats and price, then
-    Forecasted, then the "Value of sponsored seats" line when there is one),
-    and "Not-approved bookings are not counted." The stamp is the moment it's copied, never a past cutoff
+    the seats don't add up. It copies plain text, nothing else
+    (`reportText`): "Movies4Water – Seat & Revenue Update", "As of Tue, Dec 15,
+    2026, 9:05 AM (Manila time)", TICKET SALES & SEAT ALLOCATION (the lines
+    of table 1 as "Label: value", then "Check: … = 315 ✓"), REVENUE (the lines
+    of table 2). The stamp is the moment it's copied, never a past cutoff
     (seats changed by hand, deleted bookings and later type changes can't be
     rebuilt for an earlier time). Copy it at the same time each morning for
     an "as of yesterday" report.
-  - **Corporate Bundle in the admin.** A booking is a bundle when its
-    amount is below seats × the regular price (`event_settings.price_per_seat`,
-    read by `getRegularPrice`), so bundles booked at ₱950 a seat count too.
-    Bundle cards (waiting list, guided check) and list rows (Confirmed, Not
-    approved) carry a gold "Corporate Bundle" badge (`.admin-badge.is-gold`).
+  - **Corporate Bundle in the admin (Jenna's rule).** Bundles in a booking =
+    floor(amount ÷ (`group_size` × `group_price_per_seat`)), both from
+    `event_settings` (read by `getPrices` with `price_per_seat`), but 0 when
+    the amount is seats × the regular price (full price) and 0 for Sponsored
+    bookings (`bundleCount` in `components/admin/format.ts`). So a bundle
+    whose seats were reassigned later (6 seats, ₱9,500) still counts as 1, and
+    bundles booked at ₱950 a seat count too. A booking with at least one
+    bundle is a Corporate Bundle everywhere: the ledger's bundle lines (the
+    only bundle COUNT in the admin), the gold "Corporate Bundle" badge (`.admin-badge.is-gold`)
+    on bundle cards (waiting list, guided check) and list rows (Confirmed, Not
+    approved), and the filter.
     The waiting, Confirmed and Not approved lists have a filter under the
     search, **All · Corporate Bundle · Regular** (`.admin-tabs` buttons with
     `aria-pressed`; the chosen one is gold), reset with the search on every
-    page change. Nothing about bundles shows while the regular price isn't set.
+    page change. Nothing about bundles shows while the regular price isn't
+    set, and no booking is a bundle while either group setting is empty.
   - **Booking type (Paid / Sponsored, migration 010).** Admin-set, for the
     reports only: **Paid** (every booking starts as Paid), **Sponsored –
     Partner/VIP** or **Sponsored – Other**. Separate from the Corporate Bundle,

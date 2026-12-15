@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import type { AdminBooking, BookingTypes } from '@/lib/admin-api'
+import type { AdminBooking, AdminPrices, BookingTypes } from '@/lib/admin-api'
 import { formatPrice } from '@/lib/event-config'
 import { BookingTypeControl, TypeBadge } from './booking-type'
 import { formatTime, isBundle, manilaDay, matchesBundleFilter, matchesSearch, seatLabel, seatsByRow, typeOf, type BundleFilter } from './format'
@@ -27,10 +27,10 @@ export function StatusBadge({ status }: { status: AdminBooking['status'] }) {
 // Confirmed / Not approved: simple rows, newest decision first. Tapping a row opens its
 // details (read-only, with the payment screenshot) right under it.
 type ListProps = {
-  bookings: AdminBooking[] | null; status: 'approved' | 'rejected'; query: string; filter: BundleFilter; regularPrice: number | null
+  bookings: AdminBooking[] | null; status: 'approved' | 'rejected'; query: string; filter: BundleFilter; prices: AdminPrices | null
   types: BookingTypes | null; onTypeSaved: () => Promise<void>; onNoAccess: () => void // booking type (Paid / Sponsored)
 }
-export function BookingList({ bookings, status, query, filter, regularPrice, types, onTypeSaved, onNoAccess }: ListProps) {
+export function BookingList({ bookings, status, query, filter, prices, types, onTypeSaved, onNoAccess }: ListProps) {
   const [open, setOpen] = useState<string | null>(null)
   // While a detail is open, the order is frozen: a refresh never moves or removes the open row
   // (rows that arrive meanwhile go at the end). Closing the detail returns to newest first.
@@ -38,7 +38,7 @@ export function BookingList({ bookings, status, query, filter, regularPrice, typ
   if (!bookings) return <p className="admin-empty" role="status">Loading bookings…</p>
 
   const all = bookings.filter(b => b.status === status)
-  const shown = (b: AdminBooking) => matchesSearch(b, query) && matchesBundleFilter(b, filter, regularPrice)
+  const shown = (b: AdminBooking) => matchesSearch(b, query) && matchesBundleFilter(b, filter, prices, types)
   const sorted = all.filter(shown).sort((a, b) => (b.reviewedAt ?? b.createdAt).localeCompare(a.reviewedAt ?? a.createdAt))
   let rows = sorted
   if (open && frozen.current) {
@@ -65,7 +65,7 @@ export function BookingList({ bookings, status, query, filter, regularPrice, typ
           <span className="admin-row-main">
             <span className="admin-row-name">{b.fullName}</span>
             <span className="admin-row-meta">{formatPrice(b.amount)} · {seatLabel(b.seatCount)} · {manilaDay(b.reviewedAt ?? b.createdAt)}</span>
-            {isBundle(b, regularPrice) && <BundleLabel />}
+            {isBundle(b, prices, types) && <BundleLabel />}
             <TypeBadge info={typeOf(types, b.id)} />
           </span>
           <StatusBadge status={b.status} />

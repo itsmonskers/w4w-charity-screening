@@ -7,7 +7,7 @@ import * as real from './admin-store'
 import * as mock from './admin-store.mock'
 import { supabase } from './supabase'
 
-export type { AdminBooking, BookingStatus, BookingType, BookingTypeInfo, BookingTypeError, BookingTypes, SetBookingTypeResult, CheckInBooking, CheckInError, CheckInHistory, CheckInHistoryEntry, CheckInLookup, CheckInResult, CheckInSeat, CheckInState, QrEmailBooking, QrEmailResult, ReviewError, ReviewResult, SeatStatus, SignInResult } from './admin-store'
+export type { AdminBooking, AdminPrices, BookingStatus, BookingType, BookingTypeInfo, BookingTypeError, BookingTypes, SetBookingTypeResult, CheckInBooking, CheckInError, CheckInHistory, CheckInHistoryEntry, CheckInLookup, CheckInResult, CheckInSeat, CheckInState, QrEmailBooking, QrEmailResult, ReviewError, ReviewResult, SeatStatus, SignInResult } from './admin-store'
 
 // Inlined at build time, so a normal build always takes the real path.
 export const MOCK_REQUESTED = process.env.NEXT_PUBLIC_ADMIN_MOCK === 'true'
@@ -39,7 +39,7 @@ export const signOut: typeof real.signOut = () => store().signOut()
 export const onAuthChange: typeof real.onAuthChange = (...args) => store().onAuthChange(...args)
 export const checkIsAdmin: typeof real.checkIsAdmin = () => store().checkIsAdmin()
 export const getSeats: typeof real.getSeats = () => store().getSeats()
-export const getRegularPrice: typeof real.getRegularPrice = () => store().getRegularPrice()
+export const getPrices: typeof real.getPrices = () => store().getPrices()
 export const getBookings: typeof real.getBookings = () => store().getBookings()
 export const getScreenshotUrl: typeof real.getScreenshotUrl = (...args) => store().getScreenshotUrl(...args)
 export const approveBooking: typeof real.approveBooking = (...args) => store().approveBooking(...args)
