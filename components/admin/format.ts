@@ -1,5 +1,5 @@
 // Display helpers for /admin. No data access: everything here works on bookings already loaded.
-import type { AdminBooking } from '@/lib/admin-api'
+import type { AdminBooking, AdminPrices, BookingType, BookingTypeInfo, BookingTypes } from '@/lib/admin-api'
 import { formatPrice } from '@/lib/event-config'
 
 export const manilaTime = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })
@@ -41,15 +41,32 @@ export function amountTotal(list: AdminBooking[]) {
 
 export const approvedTotal = (bookings: AdminBooking[]) => amountTotal(bookings.filter(b => b.status === 'approved'))
 
-// Corporate Bundle: paid less than seats × the regular price. Covers both bundles booked at
-// ₱950 a seat (before migration 009) and the ₱500-off-every-10 ones. Never while the price isn't set.
-export const isBundle = (b: AdminBooking, regularPrice: number | null) =>
-  regularPrice !== null && b.amount !== null && b.amount < b.seatCount * regularPrice
+// Corporate Bundles in one booking (Jenna's rule, the same everywhere in the admin):
+// floor(amount ÷ (group_size × group_price_per_seat)), from event_settings, but 0 when the
+// booking paid full price (amount = seats × regular price). Paid bookings only: a Sponsored one
+// counts 0. So a bundle whose seats were later reassigned (6 seats, ₱9,500) is still 1, and a
+// ₱950-a-seat bundle from before migration 009 counts too. 0 while a price setting is missing.
+export function bundleCount(b: AdminBooking, prices: AdminPrices | null, types: BookingTypes | null) {
+  if (!prices || b.amount === null) return 0
+  const { regular, groupSize, groupPrice } = prices
+  if (regular === null || !groupSize || !groupPrice) return 0
+  if ((typeOf(types, b.id)?.type ?? 'paid') !== 'paid') return 0
+  if (b.amount === b.seatCount * regular) return 0
+  return Math.floor(b.amount / (groupSize * groupPrice))
+}
+export const isBundle = (b: AdminBooking, prices: AdminPrices | null, types: BookingTypes | null) => bundleCount(b, prices, types) > 0
+
+// Booking type (migration 010), set by an admin for the reports
+export const TYPE_LABELS: Record<BookingType, string> = { paid: 'Paid', sponsored_partner: 'Sponsored – Partner/VIP', sponsored_other: 'Sponsored – Other' }
+// One booking's type. undefined while the types can't be read (not loaded, or 010 not run);
+// a booking that isn't in the list yet (booked after the last load) is Paid, like in the database.
+export const typeOf = (types: BookingTypes | null, bookingId: string): BookingTypeInfo | undefined =>
+  !types?.ok ? undefined : types.types[bookingId] ?? { type: 'paid', setAt: null, setBy: null }
 
 // The booking lists' filter: All / Corporate Bundle / Regular
 export type BundleFilter = 'all' | 'bundle' | 'regular'
-export const matchesBundleFilter = (b: AdminBooking, filter: BundleFilter, regularPrice: number | null) =>
-  filter === 'all' || isBundle(b, regularPrice) === (filter === 'bundle')
+export const matchesBundleFilter = (b: AdminBooking, filter: BundleFilter, prices: AdminPrices | null, types: BookingTypes | null) =>
+  filter === 'all' || isBundle(b, prices, types) === (filter === 'bundle')
 
 // Quote every cell; neutralise spreadsheet formulas but keep phone numbers like +63 917 … as they are.
 function csvCell(value: string) {

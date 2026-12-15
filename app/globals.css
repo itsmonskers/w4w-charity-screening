@@ -2012,46 +2012,110 @@ footer {
   color: var(--ev-accent);
 }
 
-.admin-numbers {
+/* Home: "All 315 seats" ledger. A card with tables, so the lines and their numbers line up */
+.admin-ledger {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
   background: var(--ev-panel);
   border: 1px solid var(--ev-line);
   border-radius: 14px;
 }
 
-.admin-numbers summary {
-  padding: 12px 20px;
-  font-size: 15px;
+.admin-ledger-title {
+  font-family: var(--font-body), Arial, sans-serif;
+  font-size: 20px;
   font-weight: 700;
-  line-height: 20px;
-  cursor: pointer;
+  line-height: 1.3;
 }
 
-.admin-numbers dl {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 4px 20px 20px;
-}
-
-.admin-numbers dl div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--ev-line);
-}
-
-.admin-numbers dt {
+.admin-ledger-lede {
+  margin: 4px 0 0;
   color: var(--ev-muted);
   font-size: 15px;
 }
 
-.admin-numbers dd {
-  margin: 0;
+.admin-ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.admin-ledger-table thead th {
+  padding: 0 0 8px;
+  color: var(--ev-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.admin-ledger-table thead th:first-child,
+.admin-ledger-table tbody th {
+  text-align: left;
+}
+
+.admin-ledger-table tbody th,
+.admin-ledger-table td {
+  padding: 12px 0;
+  border-top: 1px solid var(--ev-line);
   color: var(--ev-text);
+  vertical-align: top;
+}
+
+.admin-ledger-table tbody th {
+  font-weight: 500;
+}
+
+.admin-ledger-table td {
+  padding-left: 12px;
   font-size: 17px;
   font-weight: 700;
+  text-align: right;
+}
+
+.admin-ledger-table small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ev-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.admin-ledger-table .is-total th,
+.admin-ledger-table .is-total td {
+  border-top: 2px solid var(--ev-gold);
+  font-weight: 700;
+}
+
+.admin-ledger-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--ev-text);
+  font-size: 15px;
+}
+
+.admin-ledger-check svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ev-accent);
+}
+
+.admin-ledger-check.is-warning,
+.admin-ledger-check.is-warning svg {
+  color: var(--ev-gold);
+}
+
+.admin-ledger-copy {
+  display: flex;
+  padding-top: 16px;
+  border-top: 1px solid var(--ev-line);
+}
+
+.admin-ledger-copy svg {
+  width: 18px;
+  height: 18px;
 }
 
 /* Lists' toolbar: search + Refresh on one row, the filter on the next. 12px between rows, and
@@ -2703,6 +2767,41 @@ footer {
   color: var(--ev-text);
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+/* Booking type (Paid / Sponsored): the payment box's look; Change opens the reasons' radio list */
+.admin-type-meta {
+  flex-basis: 100%;
+  color: var(--ev-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.admin-type-picker {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--ev-input);
+  border: 1px solid var(--ev-line);
+  border-radius: 12px;
+}
+
+.admin-type-note {
+  margin: 0;
+  color: var(--ev-muted);
+  font-size: 15px;
+}
+
+.admin-type-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-row-detail > .admin-type,
+.admin-row-detail > .admin-type-picker {
+  flex-basis: 100%;
+  margin-top: 12px;
 }
 
 .admin-booking-body {

@@ -1,22 +1,59 @@
 'use client'
 
-import type { AdminBooking, SeatCounts } from '@/lib/admin-api'
-import { amountTotal, approvedTotal, isBundle, seatLabel, waitingFor } from './format'
+import { AlertTriangle, Check } from 'lucide-react'
+import type { AdminBooking, AdminPrices, BookingTypes, SeatStatus } from '@/lib/admin-api'
+import { waitingFor } from './format'
+import { CopyButton } from './copy-button'
+import { CINEMA_SEATS, buildLedger, checkSum, reportText, revenueLines, seatLines, type LedgerLine } from './ledger'
 
 const plural = (count: number, one: string, many: string) => count === 1 ? one : many
 
-// Corporate Bundle vs Regular, by status: "3 bookings · 45 seats · ₱43,500"
-const STATUSES: [AdminBooking['status'], string][] = [['pending', 'waiting for review'], ['approved', 'confirmed'], ['rejected', 'not approved']]
-function splitRows(bookings: AdminBooking[], regularPrice: number) {
-  return ([['Corporate Bundle', true], ['Regular', false]] as const).flatMap(([kind, bundle]) => STATUSES.map(([status, label]) => {
-    const list = bookings.filter(b => b.status === status && isBundle(b, regularPrice) === bundle)
-    const seats = list.reduce((sum, b) => sum + b.seatCount, 0)
-    return { key: `${kind}-${status}`, label: `${kind}, ${label}`, value: `${list.length} ${plural(list.length, 'booking', 'bookings')} · ${seatLabel(seats)} · ${amountTotal(list)}` }
-  }))
+// One table of the card: the report's lines, in the report's order (see ledger.ts)
+function LedgerTable({ title, unit, lines }: { title: string; unit: string; lines: LedgerLine[] }) {
+  return <table className="admin-ledger-table">
+    <thead><tr><th scope="col">{title}</th><th scope="col">{unit}</th></tr></thead>
+    <tbody>
+      {lines.map(line => <tr key={line.key} className={line.total ? 'is-total' : undefined}>
+        <th scope="row">{line.label}{line.note && <small>{line.note}</small>}</th>
+        <td>{line.value}</td>
+      </tr>)}
+    </tbody>
+  </table>
+}
+
+// "All 315 seats": the same lines and order as "Copy today's report", so what's seen is what's pasted
+function SeatLedger({ bookings, seats, types, prices }: { bookings: AdminBooking[]; seats: SeatStatus[] | null; types: BookingTypes | null; prices: AdminPrices | null }) {
+  const ledger = seats && buildLedger(seats, bookings, types, prices)
+  const head = <div>
+    <h2 className="admin-ledger-title" id="ledger-title">All {CINEMA_SEATS} seats</h2>
+    <p className="admin-ledger-lede">The same lines as “Copy today’s report”. Seats first, then money.</p>
+  </div>
+
+  if (!ledger) return <section className="admin-ledger" aria-labelledby="ledger-title">
+    {head}
+    {seats && types && !types.ok
+      ? <p className="admin-card-text is-warning">This table needs the Paid / Sponsored booking types, which aren’t set up yet. Please tell the team lead.</p>
+      : <p className="admin-ledger-lede" role="status">Loading…</p>}
+  </section>
+
+  const { addsUp, seatsCounted } = ledger
+  return <section className="admin-ledger" aria-labelledby="ledger-title">
+    {head}
+    <LedgerTable title="Ticket sales & seat allocation" unit="Seats" lines={seatLines(ledger)} />
+    {addsUp
+      ? <p className="admin-ledger-check"><Check size={18} aria-hidden /><span>Check: {checkSum(ledger)} seats. Everything adds up.</span></p>
+      : <p className="admin-ledger-check is-warning" role="alert"><AlertTriangle size={18} aria-hidden /><span>The seats add up to {seatsCounted}, but the cinema has {CINEMA_SEATS} seats. The forecast is hidden until this is fixed. Press Refresh; if it stays, tell the team lead.</span></p>}
+    <LedgerTable title="Revenue" unit="Amount" lines={revenueLines(ledger)} />
+    {/* Plain text for the group chat, stamped with the moment it's copied. Off while it doesn't add up. */}
+    <div className="admin-ledger-copy">
+      <CopyButton className="btn-primary" text={() => reportText(ledger, new Date())} label="today’s report" disabled={!addsUp}>Copy today’s report</CopyButton>
+    </div>
+  </section>
 }
 
 // Home: what needs the admin today. Every button goes to a working list (no dead ends).
-export function AdminHome({ bookings, seats, regularPrice }: { bookings: AdminBooking[] | null; seats: SeatCounts | null; regularPrice: number | null }) {
+type Props = { bookings: AdminBooking[] | null; seats: SeatStatus[] | null; types: BookingTypes | null; prices: AdminPrices | null }
+export function AdminHome({ bookings, seats, types, prices }: Props) {
   if (!bookings) return <p className="admin-empty" role="status">Loading bookings…</p>
 
   const pending = bookings.filter(b => b.status === 'pending')
@@ -41,7 +78,7 @@ export function AdminHome({ bookings, seats, regularPrice }: { bookings: AdminBo
     <div className="admin-home-pair">
       <section className="admin-card" aria-labelledby="home-confirmed">
         <span className="admin-badge is-accent">Done</span>
-        <p className="admin-card-number is-small" id="home-confirmed">{confirmed} <span>{plural(confirmed, 'booking paid and confirmed', 'bookings paid and confirmed')}</span></p>
+        <p className="admin-card-number is-small" id="home-confirmed">{confirmed} <span>{plural(confirmed, 'booking confirmed', 'bookings confirmed')}</span></p>
         <a className="btn-ghost" href="#confirmed">See confirmed list</a>
       </section>
       <section className="admin-card" aria-labelledby="home-not-approved">
@@ -51,14 +88,6 @@ export function AdminHome({ bookings, seats, regularPrice }: { bookings: AdminBo
       </section>
     </div>
 
-    <details className="admin-numbers">
-      <summary>See the numbers</summary>
-      <dl>
-        <div><dt>Seats still free</dt><dd>{seats ? `${seats.available} of ${seats.available + seats.reserved + seats.taken}` : '–'}</dd></div>
-        <div><dt>Seats on hold (waiting for a payment check)</dt><dd>{seats ? seats.reserved : '–'}</dd></div>
-        <div><dt>Money confirmed</dt><dd>{approvedTotal(bookings)}</dd></div>
-        {regularPrice !== null && splitRows(bookings, regularPrice).map(row => <div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
-      </dl>
-    </details>
+    <SeatLedger bookings={bookings} seats={seats} types={types} prices={prices} />
   </div>
 }

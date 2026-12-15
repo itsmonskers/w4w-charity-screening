@@ -2,11 +2,11 @@
 // Same functions and types as lib/admin-store.ts. Everything lives in memory: nothing
 // is saved, no email is sent, and this file never imports the Supabase client.
 // Names, emails, phone numbers, payment refs and screenshots are all invented.
-import type { AdminBooking, CheckInBooking, CheckInError, CheckInHistory, CheckInHistoryEntry, CheckInLookup, CheckInResult, CheckInState, QrEmailBooking, QrEmailResult, ReviewResult, SeatCounts, SignInResult } from './admin-store'
+import type { AdminBooking, AdminPrices, BookingType, BookingTypeInfo, BookingTypes, CheckInBooking, CheckInError, CheckInHistory, CheckInHistoryEntry, CheckInLookup, CheckInResult, CheckInState, QrEmailBooking, QrEmailResult, ReviewResult, SeatStatus, SetBookingTypeResult, SignInResult } from './admin-store'
+import { seatLayout } from './seat-layout'
 
 export const ADMIN_AVAILABLE = true
 
-const TOTAL_SEATS = 315
 const PRICE = 1000
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
@@ -45,6 +45,15 @@ const fakes: Fake[] = [
   { id: 'mock-mia', referenceCode: 'W4W-DD-TMC9', fullName: 'Mia Castro', seatIds: seatRange('E', 11, 10), minutesAgo: 5 * 24 * 60, status: 'approved', reviewedAt: ago(4 * 24 * 60), organization: 'Example Corp C', pricePerSeat: 950, amount: 9500 },
   { id: 'mock-rey', referenceCode: 'W4W-DD-TRS2', fullName: 'Rey Salazar', seatIds: [...seatRange('Q', 11, 11), ...seatRange('N', 2, 14)], minutesAgo: 2 * 24 * 60, status: 'approved', reviewedAt: ago(24 * 60), organization: 'Example Corp D', amount: 24000 },
   { id: 'mock-tess', referenceCode: 'W4W-DD-TTV3', fullName: 'Tess Valdez', seatIds: seatRange('K', 5, 11), minutesAgo: 4 * 24 * 60, status: 'rejected', reviewedAt: ago(3 * 24 * 60), reviewNote: 'Fake reason: amount was different.', amount: 10500 },
+  // Bundle count test cases (bundleCount in components/admin/format.ts), kept last too.
+  // Expected bundles in brackets.
+  { id: 'mock-uy', referenceCode: 'W4W-DD-TUY4', fullName: 'Ramon Uy', seatIds: seatRange('D', 9, 6), minutesAgo: 6 * 24 * 60, status: 'approved', reviewedAt: ago(5 * 24 * 60), organization: 'Example Corp E', reviewNote: 'Fake note: bundle of 10, 4 seats given to another booking.', amount: 9500 }, // [1] seats reassigned
+  { id: 'mock-pia', referenceCode: 'W4W-DD-TPA5', fullName: 'Pia Alonzo', seatIds: [...seatRange('O', 1, 2), ...seatRange('P', 4, 18)], minutesAgo: 3 * 24 * 60, status: 'approved', reviewedAt: ago(2 * 24 * 60), organization: 'Example Corp F', amount: 19000 }, // [2]
+  { id: 'mock-gab', referenceCode: 'W4W-DD-TGB6', fullName: 'Gab Torres', seatIds: [...seatRange('A', 12, 11), ...seatRange('B', 1, 10)], minutesAgo: 90, organization: 'Example Corp G', amount: 20000 }, // [2] waiting
+  { id: 'mock-ivy', referenceCode: 'W4W-DD-TIV7', fullName: 'Ivy Domingo', seatIds: [...seatRange('C', 1, 22), ...seatRange('D', 1, 8)], minutesAgo: 2 * 24 * 60, status: 'approved', reviewedAt: ago(30 * 60), organization: 'Example Corp H', amount: 28500 }, // [3]
+  { id: 'mock-sam', referenceCode: 'W4W-DD-TSF8', fullName: 'Sam Flores', seatIds: seatRange('A', 1, 9), minutesAgo: 45 }, // [0] 9 seats, full price, waiting
+  { id: 'mock-tina', referenceCode: 'W4W-DD-TTP9', fullName: 'Tina Pascual', seatIds: seatRange('F', 5, 10), minutesAgo: 3 * 24 * 60, status: 'approved', reviewedAt: ago(2 * 24 * 60) }, // [0] 10 seats, full price
+  { id: 'mock-vic', referenceCode: 'W4W-DD-TVG2', fullName: 'Vic Gomez', seatIds: seatRange('O', 3, 10), minutesAgo: 4 * 24 * 60, status: 'approved', reviewedAt: ago(3 * 24 * 60), organization: 'Example Partner', amount: 9500 }, // [0] Sponsored – Partner/VIP
 ]
 
 const bookings: AdminBooking[] = fakes.map((fake, i) => {
@@ -100,17 +109,36 @@ export async function checkIsAdmin(): Promise<boolean> {
   return !!signedInEmail && !signedInEmail.toLowerCase().startsWith('notadmin')
 }
 
-export async function getSeatCounts(): Promise<SeatCounts> {
-  await delay(200)
-  const seats = (status: AdminBooking['status']) => bookings.filter(b => b.status === status).reduce((sum, b) => sum + b.seatCount, 0)
-  const reserved = seats('pending')
-  const taken = seats('approved')
-  return { available: TOTAL_SEATS - reserved - taken, reserved, taken }
+// Every seat of the real layout: on hold for waiting bookings, taken for confirmed ones, else free.
+// Test hooks (registered on the first fake load, so never in real mode):
+// - `window.dispatchEvent(new CustomEvent('admin-mock:hand-held-seat', { detail: 'A-1' }))` marks a
+//   free seat taken without a booking, like a seat held by hand in the Table Editor.
+// - `window.dispatchEvent(new Event('admin-mock:seat-missing'))` leaves one seat out of the list,
+//   so the ledger's seat rows no longer add up to 315 (until reload).
+const allSeatIds = Object.entries(seatLayout).flatMap(([row, segments]) => segments.flatMap(([, numbers]) => numbers.map(n => `${row}-${n}`)))
+const handHeld = new Set<string>()
+let seatMissing = false
+let seatHooks = false
+function listenForSeatHooks() {
+  if (seatHooks || typeof window === 'undefined') return
+  seatHooks = true
+  window.addEventListener('admin-mock:hand-held-seat', event => { handHeld.add((event as CustomEvent<string>).detail) })
+  window.addEventListener('admin-mock:seat-missing', () => { seatMissing = true })
 }
 
-export async function getRegularPrice(): Promise<number | null> {
+export async function getSeats(): Promise<SeatStatus[]> {
+  listenForSeatHooks()
+  await delay(200)
+  const status = new Map<string, SeatStatus['status']>()
+  for (const b of bookings) if (b.status !== 'rejected') for (const id of b.seatIds) status.set(id, b.status === 'approved' ? 'taken' : 'reserved')
+  for (const id of handHeld) if (!status.has(id)) status.set(id, 'taken')
+  const seats = allSeatIds.map(id => ({ id, status: status.get(id) ?? 'available' }))
+  return seatMissing ? seats.slice(1) : seats
+}
+
+export async function getPrices(): Promise<AdminPrices> {
   await delay(100)
-  return PRICE
+  return { regular: PRICE, groupSize: 10, groupPrice: 950 }
 }
 
 // Test hooks, registered on the first fake load (so they never exist in real mode):
@@ -386,4 +414,55 @@ export async function sendCheckInQrEmail(bookingId: string): Promise<QrEmailResu
 export async function getCheckInToken(bookingId: string): Promise<string | null> {
   await delay(150)
   return notSetUp ? null : tokens.get(bookingId) ?? null
+}
+
+// ---------------------------------------------------------------------------
+// Booking type (fake migration 010). Every fake starts Paid except: Grace (confirmed) Sponsored –
+// Partner/VIP and Marco (confirmed) Sponsored – Other, both "set by Jenna"; Liza (waiting)
+// Sponsored – Partner/VIP, set by an admin with no label (shown as their login email); Vic
+// (confirmed, a bundle amount) Sponsored – Partner/VIP, so it counts as no Corporate Bundle.
+// Test hooks (registered on the first fake load, so never in real mode):
+// - `window.dispatchEvent(new Event('admin-mock:types-not-set-up'))`: acts as if migration 010
+//   hasn't been run (until reload).
+// - `window.dispatchEvent(new Event('admin-mock:fail-next-type'))`: the next type change fails
+//   with an unknown error (like a lost connection); nothing changes.
+// ---------------------------------------------------------------------------
+
+const bookingTypes = new Map<string, BookingTypeInfo>([
+  ['mock-grace', { type: 'sponsored_partner', setAt: ago(26 * 60), setBy: 'Jenna' }],
+  ['mock-marco', { type: 'sponsored_other', setAt: ago(25 * 60), setBy: 'Jenna' }],
+  ['mock-liza', { type: 'sponsored_partner', setAt: ago(30), setBy: 'patrick@example.com' }],
+  ['mock-vic', { type: 'sponsored_partner', setAt: ago(2 * 24 * 60), setBy: 'Jenna' }],
+])
+let typesNotSetUp = false
+let failNextType = false
+let typeHooks = false
+function listenForTypeHooks() {
+  if (typeHooks || typeof window === 'undefined') return
+  typeHooks = true
+  window.addEventListener('admin-mock:types-not-set-up', () => { typesNotSetUp = true })
+  window.addEventListener('admin-mock:fail-next-type', () => { failNextType = true })
+}
+
+export async function getBookingTypes(): Promise<BookingTypes> {
+  listenForTypeHooks()
+  await delay(200)
+  if (typesNotSetUp) return { ok: false, error: 'not_set_up' }
+  return { ok: true, types: Object.fromEntries(bookings.map(b => [b.id, { ...(bookingTypes.get(b.id) ?? { type: 'paid', setAt: null, setBy: null }) }])) }
+}
+
+// Same rules as set_booking_type: waiting or confirmed only, one of the three types
+export async function setBookingType(bookingId: string, type: BookingType): Promise<SetBookingTypeResult> {
+  console.info('[admin mock] set_booking_type', JSON.stringify({ p_booking_id: bookingId, p_type: type }))
+  listenForTypeHooks()
+  await delay(500)
+  if (typesNotSetUp) return { ok: false, error: 'not_set_up' }
+  if (failNextType) { failNextType = false; return { ok: false, error: 'unknown' } }
+  if (!['paid', 'sponsored_partner', 'sponsored_other'].includes(type)) return { ok: false, error: 'invalid_type' }
+  const booking = bookings.find(b => b.id === bookingId)
+  if (!booking) return { ok: false, error: 'booking_not_found' }
+  if (booking.status === 'rejected') return { ok: false, error: 'booking_rejected' }
+  // The signed-in fake admin has no label, so their email is shown (like the real fallback)
+  bookingTypes.set(bookingId, { type, setAt: new Date().toISOString(), setBy: signedInEmail ?? 'you' })
+  return { ok: true }
 }

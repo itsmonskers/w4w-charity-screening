@@ -2,9 +2,10 @@
 
 import { useRef, useState } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
-import type { AdminBooking } from '@/lib/admin-api'
+import type { AdminBooking, AdminPrices, BookingTypes } from '@/lib/admin-api'
 import { formatPrice } from '@/lib/event-config'
-import { formatTime, isBundle, manilaDay, matchesBundleFilter, matchesSearch, seatLabel, seatsByRow, type BundleFilter } from './format'
+import { BookingTypeControl, TypeBadge } from './booking-type'
+import { formatTime, isBundle, manilaDay, matchesBundleFilter, matchesSearch, seatLabel, seatsByRow, typeOf, type BundleFilter } from './format'
 import { Screenshot } from './screenshot'
 
 export const BundleLabel = () => <span className="admin-badge is-gold">Corporate Bundle</span>
@@ -25,7 +26,11 @@ export function StatusBadge({ status }: { status: AdminBooking['status'] }) {
 
 // Confirmed / Not approved: simple rows, newest decision first. Tapping a row opens its
 // details (read-only, with the payment screenshot) right under it.
-export function BookingList({ bookings, status, query, filter, regularPrice }: { bookings: AdminBooking[] | null; status: 'approved' | 'rejected'; query: string; filter: BundleFilter; regularPrice: number | null }) {
+type ListProps = {
+  bookings: AdminBooking[] | null; status: 'approved' | 'rejected'; query: string; filter: BundleFilter; prices: AdminPrices | null
+  types: BookingTypes | null; onTypeSaved: () => Promise<void>; onNoAccess: () => void // booking type (Paid / Sponsored)
+}
+export function BookingList({ bookings, status, query, filter, prices, types, onTypeSaved, onNoAccess }: ListProps) {
   const [open, setOpen] = useState<string | null>(null)
   // While a detail is open, the order is frozen: a refresh never moves or removes the open row
   // (rows that arrive meanwhile go at the end). Closing the detail returns to newest first.
@@ -33,7 +38,7 @@ export function BookingList({ bookings, status, query, filter, regularPrice }: {
   if (!bookings) return <p className="admin-empty" role="status">Loading bookings…</p>
 
   const all = bookings.filter(b => b.status === status)
-  const shown = (b: AdminBooking) => matchesSearch(b, query) && matchesBundleFilter(b, filter, regularPrice)
+  const shown = (b: AdminBooking) => matchesSearch(b, query) && matchesBundleFilter(b, filter, prices, types)
   const sorted = all.filter(shown).sort((a, b) => (b.reviewedAt ?? b.createdAt).localeCompare(a.reviewedAt ?? a.createdAt))
   let rows = sorted
   if (open && frozen.current) {
@@ -60,12 +65,14 @@ export function BookingList({ bookings, status, query, filter, regularPrice }: {
           <span className="admin-row-main">
             <span className="admin-row-name">{b.fullName}</span>
             <span className="admin-row-meta">{formatPrice(b.amount)} · {seatLabel(b.seatCount)} · {manilaDay(b.reviewedAt ?? b.createdAt)}</span>
-            {isBundle(b, regularPrice) && <BundleLabel />}
+            {isBundle(b, prices, types) && <BundleLabel />}
+            <TypeBadge info={typeOf(types, b.id)} />
           </span>
           <StatusBadge status={b.status} />
           <ChevronDown className="admin-row-chevron" size={20} aria-hidden />
         </button>
         {expanded && <div className="admin-row-detail" id={`row-${b.id}`}>
+          {status === 'approved' && <BookingTypeControl booking={b} info={typeOf(types, b.id)} onSaved={onTypeSaved} onNoAccess={onNoAccess} />}
           <dl className="admin-details">
             <dt>{decided}</dt><dd>{b.reviewedAt ? formatTime(b.reviewedAt) : '–'}</dd>
             {b.reviewNote && <><dt>Team note</dt><dd>{b.reviewNote}</dd></>}

@@ -27,7 +27,8 @@ export type AdminBooking = {
   reviewedAt: string | null
   createdAt: string
 }
-export type SeatCounts = { available: number; reserved: number; taken: number }
+// One seat's status, for Home's "All 315 seats" ledger
+export type SeatStatus = { id: string; status: 'available' | 'reserved' | 'taken' }
 export type SignInResult = { ok: true } | { ok: false; error: 'invalid_credentials' | 'unknown' }
 export type ReviewError = 'booking_not_pending' | 'booking_not_found' | 'not_admin' | 'unknown'
 // emailSent: false when the guest's email failed; the review itself still succeeded.
@@ -105,20 +106,21 @@ export async function checkIsAdmin(): Promise<boolean> {
   return data === true
 }
 
-export async function getSeatCounts(): Promise<SeatCounts> {
-  const { data, error } = await client().from('seats').select('status')
+// Every seat (315) with its status. Seats are public, like on the booking page.
+export async function getSeats(): Promise<SeatStatus[]> {
+  const { data, error } = await client().from('seats').select('id, status')
   if (error) throw error
-  const counts: SeatCounts = { available: 0, reserved: 0, taken: 0 }
-  for (const { status } of data as { status: keyof SeatCounts }[]) counts[status]++
-  return counts
+  return data as SeatStatus[]
 }
 
-// The regular price per seat (event_settings, which the guest page reads too). Used to spot
-// Corporate Bundle bookings: amount < seats × regular price. null while the price isn't set.
-export async function getRegularPrice(): Promise<number | null> {
-  const { data, error } = await client().from('event_settings').select('price_per_seat').single()
+// The prices in event_settings (which the guest page reads too): the regular price per seat, and
+// the Corporate Bundle's group size and group price per seat, used to count bundles (see
+// bundleCount in components/admin/format.ts). Each is null while it isn't set.
+export type AdminPrices = { regular: number | null; groupSize: number | null; groupPrice: number | null }
+export async function getPrices(): Promise<AdminPrices> {
+  const { data, error } = await client().from('event_settings').select('price_per_seat, group_size, group_price_per_seat').single()
   if (error) throw error
-  return toNumber(data.price_per_seat)
+  return { regular: toNumber(data.price_per_seat), groupSize: toNumber(data.group_size), groupPrice: toNumber(data.group_price_per_seat) }
 }
 
 export async function getBookings(): Promise<AdminBooking[]> {
@@ -304,6 +306,47 @@ export async function getCheckInHistory(): Promise<CheckInHistory> {
         referenceCode: row.reference_code, fullName: row.full_name, seatIds: row.seat_ids, adminName: row.admin_name,
       })),
     }
+  } catch {
+    return { ok: false, error: 'unknown' }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Booking type (migration 010): Paid, Sponsored – Partner/VIP or Sponsored – Other. Admin-set,
+// for the reports only. Separate from getBookings on purpose: before 010 is run, only the type
+// shows "not set up"; the payment and check-in screens keep working.
+// ---------------------------------------------------------------------------
+
+export type BookingType = 'paid' | 'sponsored_partner' | 'sponsored_other'
+// setAt / setBy: the last change (setBy is the admin's label, or their login email); null if never changed
+export type BookingTypeInfo = { type: BookingType; setAt: string | null; setBy: string | null }
+export type BookingTypeError = 'not_admin' | 'booking_not_found' | 'booking_rejected' | 'invalid_type' | 'not_set_up' | 'unknown'
+// types: by booking id. A booking missing from it (booked after the last load) is Paid.
+export type BookingTypes = { ok: true; types: Record<string, BookingTypeInfo> } | { ok: false; error: BookingTypeError }
+export type SetBookingTypeResult = { ok: true } | { ok: false; error: BookingTypeError }
+
+const TYPE_ERRORS: BookingTypeError[] = ['not_admin', 'booking_not_found', 'booking_rejected', 'invalid_type']
+const typeError = (error: { code?: string; message: string }): BookingTypeError =>
+  error.code === 'PGRST202' ? 'not_set_up' : TYPE_ERRORS.find(known => known === error.message) ?? 'unknown'
+
+export async function getBookingTypes(): Promise<BookingTypes> {
+  try {
+    const { data, error } = await client().rpc('booking_types')
+    if (error) return { ok: false, error: typeError(error) }
+    const types: Record<string, BookingTypeInfo> = {}
+    for (const row of data as { booking_id: string; booking_type: BookingType; set_at: string | null; set_by_name: string | null }[])
+      types[row.booking_id] = { type: row.booking_type, setAt: row.set_at, setBy: row.set_by_name }
+    return { ok: true, types }
+  } catch {
+    return { ok: false, error: 'unknown' }
+  }
+}
+
+// Changes only the booking's type (and who/when); never seats, status, amounts or emails
+export async function setBookingType(bookingId: string, type: BookingType): Promise<SetBookingTypeResult> {
+  try {
+    const { error } = await client().rpc('set_booking_type', { p_booking_id: bookingId, p_type: type })
+    return error ? { ok: false, error: typeError(error) } : { ok: true }
   } catch {
     return { ok: false, error: 'unknown' }
   }
