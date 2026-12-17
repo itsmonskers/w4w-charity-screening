@@ -2238,8 +2238,58 @@ footer {
 }
 
 /* In this column the toolbar's flex sizing would become a height */
-.admin-checkin-search .admin-search {
+.admin-checkin-search .admin-search,
+.admin-checkin-find .admin-search {
   flex: none;
+}
+
+/* Check-in start: the search is the main element, a big box */
+.admin-checkin-find .admin-search .input {
+  min-height: 56px;
+  padding-left: 46px;
+  font-size: 18px;
+}
+
+.admin-checkin-find .admin-search svg {
+  left: 16px;
+}
+
+.admin-checkin-find .admin-rows {
+  margin-top: 0;
+}
+
+/* The last check-in made from the search, with Undo, above the empty search */
+.admin-checkin-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.admin-checkin-last p {
+  margin: 0;
+}
+
+/* "Seff Soriano has 3 more bookings": one line per booking, its reference a 44px link */
+.admin-checkin-others ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-checkin-others li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+}
+
+.admin-checkin-last p svg {
+  display: inline;
+  vertical-align: -3px;
 }
 
 .admin-checkin-buttons {
@@ -2254,7 +2304,9 @@ footer {
   flex: 1 1 160px;
 }
 
-.admin-checkin-buttons > .admin-checkin-main {
+/* Also the start's secondary "Scan QR code", so it stays on one line on a phone */
+.admin-checkin-buttons > .admin-checkin-main,
+.admin-checkin-find .admin-checkin-buttons > .btn-ghost {
   flex-basis: 100%;
 }
 
@@ -2365,14 +2417,6 @@ footer {
   margin: 0 0 10px;
   color: var(--ev-text);
   font-size: 15px;
-}
-
-.admin-checkin-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
-  padding: 12px 16px;
 }
 
 /* Check-in history tabs (Not arrived yet · Arrived · History): pills on one row down to 320px;

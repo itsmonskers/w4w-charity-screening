@@ -54,6 +54,12 @@ const fakes: Fake[] = [
   { id: 'mock-sam', referenceCode: 'W4W-DD-TSF8', fullName: 'Sam Flores', seatIds: seatRange('A', 1, 9), minutesAgo: 45 }, // [0] 9 seats, full price, waiting
   { id: 'mock-tina', referenceCode: 'W4W-DD-TTP9', fullName: 'Tina Pascual', seatIds: seatRange('F', 5, 10), minutesAgo: 3 * 24 * 60, status: 'approved', reviewedAt: ago(2 * 24 * 60) }, // [0] 10 seats, full price
   { id: 'mock-vic', referenceCode: 'W4W-DD-TVG2', fullName: 'Vic Gomez', seatIds: seatRange('O', 3, 10), minutesAgo: 4 * 24 * 60, status: 'approved', reviewedAt: ago(3 * 24 * 60), organization: 'Example Partner', amount: 9500 }, // [0] Sponsored – Partner/VIP
+  // Check-in search and lanes: booked by Luz, paid by someone else (a gift), seats in rows E and F
+  // (two lanes). Kept last so the QR tokens above don't move.
+  { id: 'mock-luz', referenceCode: 'W4W-DD-TLF3', fullName: 'Luz Ferrer', seatIds: ['E-21', 'E-22', 'F-1', 'F-2'], minutesAgo: 3 * 24 * 60, status: 'approved', reviewedAt: ago(2 * 24 * 60), payerName: 'Carlos Ferrer' },
+  // One guest, two confirmed bookings: the second under a longer name, same email (paz@example.com)
+  { id: 'mock-paz', referenceCode: 'W4W-DD-TPZ4', fullName: 'Paz Medina', seatIds: ['G-1', 'G-2'], minutesAgo: 4 * 24 * 60, status: 'approved', reviewedAt: ago(3 * 24 * 60) },
+  { id: 'mock-paz-2', referenceCode: 'W4W-DD-TPZ5', fullName: 'Paz Medina-Cruz', seatIds: ['H-1', 'H-2', 'H-3'], minutesAgo: 2 * 24 * 60, status: 'approved', reviewedAt: ago(24 * 60) },
 ]
 
 const bookings: AdminBooking[] = fakes.map((fake, i) => {
