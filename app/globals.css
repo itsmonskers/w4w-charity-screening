@@ -1768,6 +1768,18 @@ footer {
   text-transform: uppercase;
 }
 
+.admin-brand-user {
+  margin-top: 4px;
+  color: var(--ev-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.admin-brand-user strong {
+  color: var(--ev-gold);
+  font-weight: 700;
+}
+
 /* Phone menu: a full-screen modal <dialog> */
 .admin-menu {
   width: 100%;
@@ -1872,19 +1884,6 @@ footer {
   margin-top: 24px;
   padding-top: 16px;
   border-top: 1px solid var(--ev-line);
-}
-
-.admin-signed-in {
-  margin: 4px 12px;
-  color: var(--ev-muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.admin-signed-in strong {
-  display: block;
-  color: var(--ev-text);
-  font-weight: 600;
 }
 
 /* Count badges: gold while bookings are waiting, outlined otherwise */
