@@ -60,6 +60,11 @@ const fakes: Fake[] = [
   // One guest, two confirmed bookings: the second under a longer name, same email (paz@example.com)
   { id: 'mock-paz', referenceCode: 'W4W-DD-TPZ4', fullName: 'Paz Medina', seatIds: ['G-1', 'G-2'], minutesAgo: 4 * 24 * 60, status: 'approved', reviewedAt: ago(3 * 24 * 60) },
   { id: 'mock-paz-2', referenceCode: 'W4W-DD-TPZ5', fullName: 'Paz Medina-Cruz', seatIds: ['H-1', 'H-2', 'H-3'], minutesAgo: 2 * 24 * 60, status: 'approved', reviewedAt: ago(24 * 60) },
+  // Booked by the team under one W4W email (invented address): the email alone doesn't make them
+  // one guest. Dina's two bookings match by name ([brackets], (brackets) and capitals ignored); Lito has none.
+  { id: 'mock-team-1', referenceCode: 'W4W-DD-TTM1', fullName: '[Partner] Dina Ramos', email: 'team-bookings@wavesforwater.org', seatIds: ['K-1', 'K-2'], minutesAgo: 5 * 24 * 60, status: 'approved', reviewedAt: ago(4 * 24 * 60) },
+  { id: 'mock-team-2', referenceCode: 'W4W-DD-TTM2', fullName: 'Lito Cruz (VIP)', email: 'team-bookings@wavesforwater.org', seatIds: ['L-1', 'L-2'], minutesAgo: 5 * 24 * 60, status: 'approved', reviewedAt: ago(4 * 24 * 60) },
+  { id: 'mock-team-3', referenceCode: 'W4W-DD-TTM3', fullName: 'dina  ramos (guest of Lito)', email: 'team-bookings@wavesforwater.org', seatIds: ['M-5'], minutesAgo: 5 * 24 * 60, status: 'approved', reviewedAt: ago(4 * 24 * 60) },
 ]
 
 const bookings: AdminBooking[] = fakes.map((fake, i) => {

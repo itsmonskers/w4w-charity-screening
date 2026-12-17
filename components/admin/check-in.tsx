@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, QrCode, Search, Undo2 } from 'lucide-react'
 import { MOCK_REQUESTED, checkInSeats, getAdminMode, getCheckInBooking, lookupCheckIn, undoCheckIn, type AdminBooking, type CheckInBooking, type CheckInError, type CheckInState } from '@/lib/admin-api'
 import { tokenFromQr } from '@/lib/checkin-code'
@@ -49,31 +49,46 @@ function ArrivalBadge({ booking, entry }: { booking: AdminBooking; entry?: Check
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-// The guest's other confirmed bookings (same name or same email), so every one gets checked in
+// The guest's other confirmed bookings. The same guest: the same name (capitals, extra spaces and
+// anything in [brackets] or (brackets) ignored), or the same email unless it's a W4W address
+// (the team books partners and VIPs under its own email).
+const guestName = (name: string) => name.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
+const guestEmail = (email: string) => {
+  const value = email.trim().toLowerCase()
+  return !value || value.endsWith('@wavesforwater.org') ? null : value
+}
 function otherBookings(bookings: AdminBooking[] | null, bookingId: string) {
   const booking = bookings?.find(b => b.id === bookingId)
   if (!bookings || !booking) return []
-  return bookings.filter(b => b.id !== bookingId && b.status === 'approved' && (sameName(b.fullName, booking.fullName) || sameName(b.email, booking.email)))
+  const name = guestName(booking.fullName)
+  const email = guestEmail(booking.email)
+  return bookings.filter(b => b.id !== bookingId && b.status === 'approved' && ((!!name && guestName(b.fullName) === name) || (!!email && guestEmail(b.email) === email)))
     .sort((a, b) => a.referenceCode.localeCompare(b.referenceCode))
 }
 
-// "Seff Soriano has 3 more bookings: [ref] · [ref] · [ref]", each opening that booking
+// "Seff Soriano also has 3 other bookings. Show them": one calm sentence; the list (seats and
+// arrival, each opening that booking) only when asked
 function OtherBookings({ name, others, state, onOpen }: { name: string; others: AdminBooking[]; state: CheckInState | null; onOpen: (bookingId: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const listId = useId()
   if (!others.length) return null
   const status = (b: AdminBooking) => {
     const entry = state?.bookings[b.id]
-    return !entry?.arrived ? 'not arrived' : entry.arrived < entry.seats ? `${entry.arrived} of ${entry.seats} arrived` : 'arrived'
+    return !entry?.arrived ? 'Not arrived' : entry.arrived < entry.seats ? `${entry.arrived} of ${entry.seats} arrived` : 'Arrived'
   }
-  const more = `${name} has ${others.length} more booking${others.length === 1 ? '' : 's'}`
-  return <div className="admin-warning admin-checkin-others">
-    <p className="admin-checkin-warning-title"><AlertTriangle size={18} aria-hidden /> {others.every(b => status(b) === 'arrived') ? `${more}, already arrived:` : `${more}. Check in each one:`}</p>
-    <ul>
+  return <div className="admin-checkin-others">
+    <p className="admin-card-text">
+      {name} also has {others.length} other booking{others.length === 1 ? '' : 's'}.
+      <button className="admin-text-link" type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>{open ? 'Hide them' : 'Show them'}</button>
+    </p>
+    <ul id={listId} hidden={!open}>
       {others.map(b => <li key={b.id}>
-        <button className="admin-text-link" type="button" onClick={() => onOpen(b.id)}>{b.referenceCode}</button> · {seatLines(b.seatIds)} · {status(b)}
+        <button className="admin-text-link" type="button" onClick={() => onOpen(b.id)}>{seatLines(b.seatIds)} · {status(b)}</button>
       </li>)}
     </ul>
   </div>
 }
+
 const seatLines = (seats: string[]) => seatsByRow(seats).join('; ')
 
 // Seats already checked in, grouped by when and by whom: "Row P · Seats 1, 2 at 4:02 PM by Jenna"

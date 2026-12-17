@@ -2273,18 +2273,23 @@ footer {
   margin: 0;
 }
 
-/* "Seff Soriano has 3 more bookings": one line per booking, its reference a 44px link */
+/* "Seff Soriano also has 3 other bookings. Show them": a sentence and a 44px link; the list
+   (one 44px link per booking) only when opened */
+.admin-checkin-others p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+
 .admin-checkin-others ul {
-  margin: 4px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.admin-checkin-others li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 6px;
+.admin-checkin-others li .admin-text-link {
+  text-align: left;
 }
 
 .admin-checkin-last p svg {
