@@ -1768,6 +1768,18 @@ footer {
   text-transform: uppercase;
 }
 
+.admin-brand-user {
+  margin-top: 4px;
+  color: var(--ev-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.admin-brand-user strong {
+  color: var(--ev-gold);
+  font-weight: 700;
+}
+
 /* Phone menu: a full-screen modal <dialog> */
 .admin-menu {
   width: 100%;
@@ -1872,19 +1884,6 @@ footer {
   margin-top: 24px;
   padding-top: 16px;
   border-top: 1px solid var(--ev-line);
-}
-
-.admin-signed-in {
-  margin: 4px 12px;
-  color: var(--ev-muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.admin-signed-in strong {
-  display: block;
-  color: var(--ev-text);
-  font-weight: 600;
 }
 
 /* Count badges: gold while bookings are waiting, outlined otherwise */
@@ -2239,8 +2238,63 @@ footer {
 }
 
 /* In this column the toolbar's flex sizing would become a height */
-.admin-checkin-search .admin-search {
+.admin-checkin-search .admin-search,
+.admin-checkin-find .admin-search {
   flex: none;
+}
+
+/* Check-in start: the search is the main element, a big box */
+.admin-checkin-find .admin-search .input {
+  min-height: 56px;
+  padding-left: 46px;
+  font-size: 18px;
+}
+
+.admin-checkin-find .admin-search svg {
+  left: 16px;
+}
+
+.admin-checkin-find .admin-rows {
+  margin-top: 0;
+}
+
+/* The last check-in made from the search, with Undo, above the empty search */
+.admin-checkin-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.admin-checkin-last p {
+  margin: 0;
+}
+
+/* "Seff Soriano also has 3 other bookings. Show them": a sentence and a 44px link; the list
+   (one 44px link per booking) only when opened */
+.admin-checkin-others p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.admin-checkin-others ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-checkin-others li .admin-text-link {
+  text-align: left;
+}
+
+.admin-checkin-last p svg {
+  display: inline;
+  vertical-align: -3px;
 }
 
 .admin-checkin-buttons {
@@ -2255,7 +2309,9 @@ footer {
   flex: 1 1 160px;
 }
 
-.admin-checkin-buttons > .admin-checkin-main {
+/* Also the start's secondary "Scan QR code", so it stays on one line on a phone */
+.admin-checkin-buttons > .admin-checkin-main,
+.admin-checkin-find .admin-checkin-buttons > .btn-ghost {
   flex-basis: 100%;
 }
 
@@ -2366,14 +2422,6 @@ footer {
   margin: 0 0 10px;
   color: var(--ev-text);
   font-size: 15px;
-}
-
-.admin-checkin-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
-  padding: 12px 16px;
 }
 
 /* Check-in history tabs (Not arrived yet · Arrived · History): pills on one row down to 320px;
@@ -2646,6 +2694,12 @@ footer {
 .admin-row-meta {
   color: var(--ev-muted);
   font-size: 14px;
+}
+
+/* Check-in lanes: the table's own rows stand out in each result */
+.admin-row-meta.is-my-row {
+  color: var(--ev-gold);
+  font-weight: 700;
 }
 
 .admin-row-chevron {

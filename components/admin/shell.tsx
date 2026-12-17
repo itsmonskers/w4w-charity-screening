@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Download, ExternalLink, LogOut, Menu, X } from 'lucide-react'
 import { usePauseRefresh } from './refresh-pause'
+import { staffFor } from './staff'
 
 // Check-in has three addresses, one per step, so the phone's Back goes one step back:
 // #checkin (start), #checkin-scan (camera), #checkin-guest (a guest's card and its results)
@@ -33,18 +34,19 @@ export function AdminShell({ route, counts, email, onExport, onSignOut, children
   // Any page change (link, Back button) closes the phone menu
   useEffect(() => { menu.current?.close() }, [route])
 
-  const nav = (onNavigate?: () => void) => <AdminNav route={route} counts={counts} email={email} onNavigate={onNavigate} onExport={() => { onNavigate?.(); onExport() }} onSignOut={onSignOut} />
+  const user = staffFor(email).name
+  const nav = (onNavigate?: () => void) => <AdminNav route={route} counts={counts} onNavigate={onNavigate} onExport={() => { onNavigate?.(); onExport() }} onSignOut={onSignOut} />
 
   return <div className="admin-layout">
-    <aside className="admin-sidebar" aria-label="Admin menu"><Brand />{nav()}</aside>
+    <aside className="admin-sidebar" aria-label="Admin menu"><Brand user={user} />{nav()}</aside>
 
     <header className="admin-topbar">
-      <Brand />
+      <Brand user={user} />
       <button className="btn-ghost admin-menu-button" type="button" aria-haspopup="dialog" onClick={() => { menu.current?.showModal(); setMenuOpen(true) }}><Menu size={18} aria-hidden />Menu</button>
     </header>
     <dialog ref={menu} className="admin-menu" aria-label="Admin menu" onClose={() => setMenuOpen(false)}>
       <div className="admin-menu-head">
-        <Brand />
+        <Brand user={user} />
         <button className="admin-icon-button" type="button" aria-label="Close menu" onClick={closeMenu}><X size={22} aria-hidden /></button>
       </div>
       {nav(closeMenu)}
@@ -54,14 +56,16 @@ export function AdminShell({ route, counts, email, onExport, onSignOut, children
   </div>
 }
 
-function Brand() {
+// "Logged in as Noe" (or the login email) under the brand: top of the sidebar, the phone bar and its menu
+function Brand({ user }: { user: string }) {
   return <div className="admin-brand">
     <span className="eyebrow-caps">Movies4Water</span>
     <span className="admin-brand-sub">Admin</span>
+    <span className="admin-brand-user">Logged in as <strong>{user}</strong></span>
   </div>
 }
 
-function AdminNav({ route, counts, email, onNavigate, onExport, onSignOut }: { route: AdminRoute; counts: NavCounts; email: string; onNavigate?: () => void; onExport: () => void; onSignOut: () => void }) {
+function AdminNav({ route, counts, onNavigate, onExport, onSignOut }: { route: AdminRoute; counts: NavCounts; onNavigate?: () => void; onExport: () => void; onSignOut: () => void }) {
   // "Waiting for review" covers the guided check and the full waiting list; "Check-in" all its steps
   const current = (to: AdminRoute) => route === to || (to === 'check' && route === 'waiting') || (to === 'checkin' && isCheckInPage(route))
   const link = (to: AdminRoute, label: string, count?: number | string, gold = false, countLabel?: string) =>
@@ -93,7 +97,6 @@ function AdminNav({ route, counts, email, onNavigate, onExport, onSignOut }: { r
 
     <div className="admin-nav-foot">
       <a className="admin-nav-link" href="/" target="_blank" rel="noopener noreferrer"><span className="admin-nav-icon"><ExternalLink size={18} aria-hidden />View the booking page</span></a>
-      <p className="admin-signed-in">Signed in as <strong>{email}</strong></p>
       <button className="admin-nav-link" type="button" onClick={onSignOut}><span className="admin-nav-icon"><LogOut size={18} aria-hidden />Sign out</span></button>
     </div>
   </nav>

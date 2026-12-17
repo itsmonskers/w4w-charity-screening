@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { ChevronRight, Search } from 'lucide-react'
 import { getCheckInHistory, type AdminBooking, type CheckInHistoryEntry, type CheckInState } from '@/lib/admin-api'
 import { manilaClock, manilaDay, seatsByRow } from './format'
+import { RowFilterButtons, SeatLines, inFilter, rowsLabel, type RowFilter } from './lanes'
 
 // Check-in history (#checkin-history), read-only. Three tabs under the count (opens on the first):
 // - Not arrived yet: confirmed bookings not fully checked in, A–Z; partly arrived ones say "2 of 3 arrived"
@@ -33,6 +34,10 @@ type Props = {
   onView: (view: HistoryView) => void
   onOpen: (bookingId: string) => void
   onNoAccess: () => void
+  // The table's rows (null: no lane), and "My rows" / "All rows" for Not arrived yet
+  lane: string[] | null
+  rowFilter: RowFilter
+  onRowFilter: (value: RowFilter) => void
 }
 
 // "4:02 PM" today; "Nov 27, 4:02 PM" on another day (test check-ins before the event)
@@ -40,7 +45,7 @@ const when = (iso: string) => manilaDay(iso) === manilaDay(new Date().toISOStrin
 const matches = (item: { fullName: string; referenceCode: string }, q: string) => item.fullName.toLowerCase().includes(q) || item.referenceCode.toLowerCase().includes(q)
 const bookingsText = (count: number) => `${count} booking${count === 1 ? '' : 's'}`
 
-export function CheckInHistory({ bookings, state, view, onView, onOpen, onNoAccess }: Props) {
+export function CheckInHistory({ bookings, state, view, onView, onOpen, onNoAccess, lane, rowFilter, onRowFilter }: Props) {
   const [entries, setEntries] = useState<CheckInHistoryEntry[] | null>(null)
   const [error, setError] = useState<'' | 'not_set_up' | 'failed'>('')
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
@@ -73,7 +78,8 @@ export function CheckInHistory({ bookings, state, view, onView, onOpen, onNoAcce
     return { booking: b, seats, arrived: entry?.arrived ?? 0, lastAt: entry?.lastAt ?? null }
   }) : null
   const allIn = confirmed?.filter(c => c.seats > 0 && c.arrived >= c.seats).sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? '')) ?? null
-  const notYet = confirmed?.filter(c => !(c.seats > 0 && c.arrived >= c.seats)).sort((a, b) => a.booking.fullName.localeCompare(b.booking.fullName)) ?? null
+  // Not arrived yet: with "My rows", only bookings with a seat in the table's rows
+  const notYet = confirmed?.filter(c => !(c.seats > 0 && c.arrived >= c.seats) && inFilter(c.booking.seatIds, lane, rowFilter)).sort((a, b) => a.booking.fullName.localeCompare(b.booking.fullName)) ?? null
   const list = tab === 'arrived' ? allIn : notYet
   const shownList = list && q ? list.filter(c => matches(c.booking, q)) : list
   const shownEntries = entries && q ? entries.filter(e => matches(e, q)) : entries
@@ -92,7 +98,7 @@ export function CheckInHistory({ bookings, state, view, onView, onOpen, onNoAcce
     ? 'History: every check-in and undo, newest first'
     : !list ? 'Loading…'
     : tab === 'arrived' ? `${bookingsText(list.length)} fully arrived`
-    : `${bookingsText(list.length)} still to arrive`
+    : `${bookingsText(list.length)} still to arrive${lane && rowFilter === 'mine' ? ` in rows ${rowsLabel(lane)}` : ''}`
 
   return <div className="admin-checkin">
     <section className="admin-card admin-checkin-panel" aria-labelledby="history-count">
@@ -105,6 +111,7 @@ export function CheckInHistory({ bookings, state, view, onView, onOpen, onNoAcce
     </div>
 
     <section className="admin-checkin-search" id="history-panel" role="tabpanel" aria-labelledby={`history-tab-${tab}`}>
+      {tab === 'waiting' && <RowFilterButtons rows={lane} value={rowFilter} onChange={onRowFilter} />}
       <p className="admin-checkin-subheading" role="status">{countLine}</p>
       {tab === 'history' && error === 'not_set_up'
         ? <p className="admin-notice" role="status">Check-in history isn’t set up yet. Please tell the team lead.</p>
@@ -135,14 +142,15 @@ export function CheckInHistory({ bookings, state, view, onView, onOpen, onNoAcce
               })}
             </ul>}
           </> : <>
-            {list && !list.length && <p className="admin-empty">{tab === 'arrived' ? 'No bookings have fully arrived yet.' : 'Every confirmed booking has arrived.'}</p>}
+            {list && !list.length && <p className="admin-empty">{tab === 'arrived' ? 'No bookings have fully arrived yet.' : `Every confirmed booking${lane && rowFilter === 'mine' ? ` in rows ${rowsLabel(lane)}` : ''} has arrived.`}</p>}
             {list && list.length > 0 && shownList && !shownList.length && <p className="admin-empty" role="status">No bookings match “{query.trim()}”.</p>}
             {shownList && shownList.length > 0 && <ul className="admin-rows admin-history">
               {shownList.map(({ booking, seats, arrived: count, lastAt }) => <li key={booking.id} className="admin-row">
                 <button className="admin-row-button" type="button" onClick={() => onOpen(booking.id)}>
                   <span className="admin-row-main">
                     <span className="admin-row-name">{booking.fullName}</span>
-                    <span className="admin-row-meta">{booking.referenceCode} · {seatsByRow(booking.seatIds).join('; ')}</span>
+                    <span className="admin-row-meta">{booking.referenceCode}</span>
+                    <SeatLines seatIds={booking.seatIds} rows={lane} />
                     {tab === 'arrived' && lastAt && <span className="admin-row-meta">Arrived {when(lastAt)}</span>}
                   </span>
                   {tab === 'waiting' && count > 0 && <span className="admin-badge is-gold">{count} of {seats} arrived</span>}
