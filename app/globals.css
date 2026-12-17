@@ -2691,6 +2691,12 @@ footer {
   font-size: 14px;
 }
 
+/* Check-in lanes: the table's own rows stand out in each result */
+.admin-row-meta.is-my-row {
+  color: var(--ev-gold);
+  font-weight: 700;
+}
+
 .admin-row-chevron {
   flex: none;
   color: var(--ev-muted);

@@ -5,6 +5,7 @@ import { AlertTriangle, Check, ChevronLeft, ChevronRight, QrCode, Search, Undo2 
 import { MOCK_REQUESTED, checkInSeats, getAdminMode, getCheckInBooking, lookupCheckIn, undoCheckIn, type AdminBooking, type CheckInBooking, type CheckInError, type CheckInState } from '@/lib/admin-api'
 import { tokenFromQr } from '@/lib/checkin-code'
 import { manilaClock, matchesSearch, seatsByRow, sortSeats } from './format'
+import { RowFilterButtons, SeatLines, rowsLabel, touchesRows, type RowFilter } from './lanes'
 import type { CheckInPage } from './shell'
 
 // Event-day check-in (#checkin). One thing on screen at a time, laptop and phone.
@@ -113,9 +114,13 @@ type Props = {
   // A booking to open straight away (tapped in Check-in history); onOpened clears it
   openBookingId?: string | null
   onOpened?: () => void
+  // The table's rows (null: no lane), and the "My rows" / "All rows" choice
+  lane: string[] | null
+  rowFilter: RowFilter
+  onRowFilter: (value: RowFilter) => void
 }
 
-export function CheckIn({ page, bookings, state, onChanged, onNoAccess, scanner, openBookingId, onOpened }: Props) {
+export function CheckIn({ page, bookings, state, onChanged, onNoAccess, scanner, openBookingId, onOpened, lane, rowFilter, onRowFilter }: Props) {
   const [screen, setScreen] = useState<Screen>({ kind: 'start' })
   const [query, setQuery] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -416,6 +421,10 @@ export function CheckIn({ page, bookings, state, onChanged, onNoAccess, scanner,
   const matches = q && bookings ? bookings.filter(b => b.status !== 'rejected' && matchesSearch(b, q))
     .sort((a, b) => Number(b.referenceCode.toLowerCase() === ref) - Number(a.referenceCode.toLowerCase() === ref)
       || Number(b.status === 'approved') - Number(a.status === 'approved') || a.fullName.localeCompare(b.fullName)) : []
+  // "My rows": only matches with a seat in the table's rows. None there: every match, with a note.
+  const lanePick = rowFilter === 'mine' && lane ? matches.filter(b => touchesRows(b.seatIds, lane)) : matches
+  const visible = lanePick.length ? lanePick : matches
+  const inOtherRows = matches.length - visible.length
 
   return <div className="admin-checkin">
     <section className="admin-card admin-checkin-panel admin-checkin-find" aria-labelledby="checkin-find-title">
@@ -427,10 +436,11 @@ export function CheckIn({ page, bookings, state, onChanged, onNoAccess, scanner,
         <input ref={search} className="input" type="search" enterKeyHint="go" autoComplete="off" placeholder="Name, booker or reference" value={query}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => {
-            if (e.key === 'Enter' && matches.length) { e.preventDefault(); openFromSearch(matches[0].id) }
+            if (e.key === 'Enter' && visible.length) { e.preventDefault(); openFromSearch(visible[0].id) }
             if (e.key === 'Escape') { e.preventDefault(); setQuery('') }
           }} />
       </label>
+      <RowFilterButtons rows={lane} value={rowFilter} onChange={onRowFilter} />
 
       {last && <div className={`admin-notice admin-checkin-last${last.error ? ' is-error' : ''}`} role="status">
         <p>{last.undone ? <>Check-in undone for {last.booking.fullName}: {seatLines(last.changed)}.</>
@@ -443,21 +453,23 @@ export function CheckIn({ page, bookings, state, onChanged, onNoAccess, scanner,
 
       {q && !bookings && <p className="admin-empty" role="status">Loading bookings…</p>}
       {q && bookings && !matches.length && <p className="admin-empty" role="status">No booking matches “{q}”. Check the spelling, try the booker’s name, or ask the team lead.</p>}
-      {matches.length > 0 && <>
-        <p className="sr-only" role="status">{matches.length} match{matches.length === 1 ? '' : 'es'}</p>
+      {lane && rowFilter === 'mine' && matches.length > 0 && !lanePick.length && <p className="admin-card-text">No match in your rows ({rowsLabel(lane)}). Showing all rows.</p>}
+      {visible.length > 0 && <>
+        <p className="sr-only" role="status">{visible.length} match{visible.length === 1 ? '' : 'es'}</p>
         <ul className="admin-rows">
-          {matches.map(b => <li key={b.id} className="admin-row">
+          {visible.map(b => <li key={b.id} className="admin-row">
             <button className="admin-row-button" type="button" onClick={() => openFromSearch(b.id)}>
               <span className="admin-row-main">
                 <span className="admin-row-name">{b.fullName}</span>
                 <span className="admin-row-meta">{b.referenceCode}{b.payerName && !sameName(b.payerName, b.fullName) ? ` · paid by ${b.payerName}` : ''}</span>
-                {seatsByRow(b.seatIds).map(line => <span key={line} className="admin-row-meta">{line}</span>)}
+                <SeatLines seatIds={b.seatIds} rows={lane} />
               </span>
               <ArrivalBadge booking={b} entry={state?.bookings[b.id]} />
               <ChevronRight className="admin-row-chevron" size={18} aria-hidden />
             </button>
           </li>)}
         </ul>
+        {inOtherRows > 0 && <button className="admin-text-link" type="button" onClick={() => onRowFilter('all')}>Show {inOtherRows} more in other rows</button>}
       </>}
 
       <div className="admin-checkin-buttons">

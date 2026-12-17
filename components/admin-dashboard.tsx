@@ -18,6 +18,8 @@ import { RefreshPauseContext } from './admin/refresh-pause'
 import { ReviewStep, outcomeNotice, type StepKind, type StepOutcome } from './admin/review-steps'
 import { Screenshot } from './admin/screenshot'
 import { AdminShell, isCheckInPage, type AdminRoute } from './admin/shell'
+import { staffFor } from './admin/staff'
+import type { RowFilter } from './admin/lanes'
 import { exportApproved, formatTime, isBundle, manilaTime, matchesBundleFilter, matchesSearch, seatLabel, seatsByRow, typeOf, type BundleFilter } from './admin/format'
 
 const REFRESH_MS = 30_000
@@ -123,6 +125,10 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
   // Check-in history's tab and search: kept while a card opened from it is shown (so "‹ History"
   // comes back to the same list), reset on leaving Event day's pages
   const [historyView, setHistoryView] = useState<HistoryView>(HISTORY_VIEW)
+  // Lanes: the table's rows (from the login), and "My rows" / "All rows" on Check-in and
+  // Check-in history's Not arrived yet (one choice for both)
+  const lane = staffFor(email).rows
+  const [rowFilter, setRowFilter] = useState<RowFilter>('mine')
   const openFromHistory = useCallback((bookingId: string) => {
     setOpenCheckIn(bookingId)
     window.location.hash = 'checkin-guest'
@@ -271,8 +277,8 @@ function Dashboard({ email, onNoAccess }: { email: string; onNoAccess: () => voi
     {notice && <p className={`admin-notice${notice.error ? ' is-error' : ''}`} role="status">{notice.message}</p>}
 
     {route === 'home' ? <AdminHome bookings={bookings} seats={seats} types={types} prices={prices} />
-      : isCheckInPage(route) ? <CheckIn page={route} bookings={bookings} state={checkIn} onChanged={() => refresh()} onNoAccess={onNoAccess} scanner={onCode => <QrScanner onCode={onCode} />} openBookingId={openCheckIn} onOpened={clearOpenCheckIn} />
-      : route === 'checkin-history' ? <CheckInHistory bookings={bookings} state={checkIn} view={historyView} onView={setHistoryView} onOpen={openFromHistory} onNoAccess={onNoAccess} />
+      : isCheckInPage(route) ? <CheckIn page={route} bookings={bookings} state={checkIn} onChanged={() => refresh()} onNoAccess={onNoAccess} scanner={onCode => <QrScanner onCode={onCode} />} openBookingId={openCheckIn} onOpened={clearOpenCheckIn} lane={lane} rowFilter={rowFilter} onRowFilter={setRowFilter} />
+      : route === 'checkin-history' ? <CheckInHistory bookings={bookings} state={checkIn} view={historyView} onView={setHistoryView} onOpen={openFromHistory} onNoAccess={onNoAccess} lane={lane} rowFilter={rowFilter} onRowFilter={setRowFilter} />
       : route === 'qr-emails' ? <SendQrEmails bookings={bookings} />
       : route === 'check' ? <GuidedCheck bookings={bookings} prices={prices} types={types} onOutcome={handleOutcome} onClearNotice={() => setNotice(null)} onNoAccess={onNoAccess} onAllDone={onAllDone} openWarnings={warnings.map(w => w.booking.id)} />
       : route === 'confirmed' ? <BookingList bookings={bookings} status="approved" query={query} filter={filter} prices={prices} types={types} onTypeSaved={() => refresh()} onNoAccess={onNoAccess} />
